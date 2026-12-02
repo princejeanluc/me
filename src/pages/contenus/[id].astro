@@ -14,7 +14,7 @@ const { html } = rendreMarkdown(article.body);
 const dom = DOMAINES.find((d) => d.nom === article.data.domaine)!;
 const url = new URL(Astro.url.pathname, Astro.site).href;
 ---
-<Base titre={article.data.titre} planche="Article" description={article.data.chapo}>
+<Base titre={article.data.titre} planche="Article" description={article.data.description ?? article.data.chapo}>
   <section class="ph1"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div>
     <div class="crumb"><a href="/contenus">Contenus</a> / Article · {article.data.domaine}</div>
     <h1>{article.data.titre}</h1><p>{article.data.chapo}</p>

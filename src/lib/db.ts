@@ -47,6 +47,9 @@ function migrer(d: DatabaseSync) {
       ts  INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS tentatives_ip ON tentatives (ip, ts);
+    CREATE TABLE IF NOT EXISTS tags (
+      nom  TEXT PRIMARY KEY COLLATE NOCASE
+    );
   `);
 }
 

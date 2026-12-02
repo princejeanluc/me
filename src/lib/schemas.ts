@@ -3,6 +3,11 @@ import { NOMS_DOMAINES } from '../data/domaines';
 
 // Champs de chaque type de page. Servent à l'import initial et, à l'étape 5b, à l'éditeur.
 const domaine = z.enum(NOMS_DOMAINES);
+// Champs communs : tags secondaires (Python, NLP…) et description pour les moteurs de recherche.
+const communs = {
+  tags: z.array(z.string()).default([]),
+  description: z.string().optional(),
+};
 
 export const schemaProjet = z.object({
   titre: z.string().min(1),
@@ -18,6 +23,7 @@ export const schemaProjet = z.object({
   liens: z.array(z.object({ label: z.string(), url: z.string() })).default([]),
   enAvant: z.boolean().default(false),
   ordre: z.number().default(100),
+  ...communs,
 });
 
 export const schemaArticle = z.object({
@@ -28,6 +34,7 @@ export const schemaArticle = z.object({
   duree: z.string(),
   domaine,
   lien: z.string().optional(),
+  ...communs,
 });
 
 export const schemaModele = z.object({
@@ -36,8 +43,10 @@ export const schemaModele = z.object({
   besoin: z.string(),
   domaine,
   projet: z.string(),
+  ...communs,
 });
 
+export const TYPES_ARTICLE = ['Article', 'Vidéo YouTube', 'Vidéo TikTok'] as const;
 export const SCHEMAS = { projet: schemaProjet, article: schemaArticle, modele: schemaModele } as const;
 export type TypePage = keyof typeof SCHEMAS;
 export type Projet = z.infer<typeof schemaProjet>;
