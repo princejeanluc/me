@@ -23,43 +23,31 @@ sudo mkdir -p /opt/site-jln/data /opt/site-jln/garage/meta /opt/site-jln/garage/
 sudo chown -R 1000:1000 /opt/site-jln/data   # le site tourne avec l'utilisateur node (uid 1000)
 ```
 
-## 2. Générer les secrets
+## 2. Générer les secrets (sur le VPS)
 
-Sur votre PC, dans le dépôt à jour (`git pull`, puis `npm ci`) :
-
-```bash
-npm run admin:init
-```
-
-Le script demande l'e-mail et le mot de passe (12 caractères minimum). Il affiche trois valeurs
-`ADMIN_…` et une clé à saisir tout de suite dans Google Authenticator (« Ajouter un code » →
-« Saisir une clé de configuration », type « basé sur l'heure »). Rien n'est écrit sur le disque.
-
-Puis, deux fois :
+Le conteneur du site doit tourner (même avec de mauvais secrets). Lancez :
 
 ```bash
-openssl rand -hex 32
+docker exec -it site-jln node outils/preparer-secrets.mjs
 ```
+
+Le script demande l'e-mail et un mot de passe **propre au site** (pas celui de Google, 12 caractères
+minimum). Il affiche ensuite, numérotées :
+
+- **A.** les 5 valeurs à coller dans Jenkins, chacune avec l'ID du credential ;
+- **B.** la clé à saisir dans Google Authenticator ;
+- **C.** la commande de vérification.
+
+Rien n'est écrit sur le disque. Tapez `clear` une fois les valeurs copiées.
 
 ## 3. Ranger les secrets dans Jenkins
 
-Les secrets ne vivent que dans Jenkins : aucun fichier sur le VPS ni dans le dépôt. Au déploiement,
-Jenkins les passe aux conteneurs et les masque dans les journaux.
+Jenkins › Administrer Jenkins › Credentials › System › Global credentials. Pour chaque ID affiché
+par le script : ouvrez le credential › **Update**, ou **Add Credentials** (Kind = **Secret text**)
+s'il n'existe pas encore. Collez la valeur en entier, sans espace avant ni après.
 
-Jenkins › Administrer Jenkins › Credentials › System › Global credentials › **Add Credentials**,
-une fois par ligne, avec Kind = **Secret text** et l'ID exact :
-
-| ID                          | Valeur                                                    |
-|-----------------------------|-----------------------------------------------------------|
-| `site-admin-email`          | `ADMIN_EMAIL` affiché par le script                       |
-| `site-admin-password-hash`  | `ADMIN_PASSWORD_HASH` affiché par le script               |
-| `site-admin-totp-secret`    | `ADMIN_TOTP_SECRET` affiché par le script                 |
-| `garage-rpc-secret`         | première valeur `openssl`                                 |
-| `garage-admin-token`        | deuxième valeur `openssl`                                 |
-| `site-s3-access-key`        | `a-definir` pour l'instant (remplacé à l'étape 5)         |
-| `site-s3-secret-key`        | `a-definir` pour l'instant (remplacé à l'étape 5)         |
-
-Fermez ensuite le terminal où le script a affiché les valeurs.
+Créez aussi `site-s3-access-key` et `site-s3-secret-key` avec la valeur `a-definir` (remplacée à
+l'étape 5).
 
 ## 4. Déployer
 
@@ -100,6 +88,11 @@ Cloudflare demande alors un code par e-mail **avant** même la page de connexion
 
 ## 7. Vérifier
 
+```bash
+docker exec -it site-jln node outils/verifier.mjs              # chaque point en ✓ ou ✗
+docker exec -it site-jln node outils/verifier.mjs --debloquer  # après 5 échecs de connexion
+```
+
 1. Ouvrez `https://princejeanluc.work/admin`. Cloudflare Access s'affiche, puis la page de connexion du site.
 2. Connectez-vous : e-mail, mot de passe, code de l'application. Le tableau de bord liste vos 4 projets et 4 modèles.
 3. Après 5 erreurs, la connexion est bloquée 15 minutes. C'est voulu.
@@ -121,5 +114,5 @@ Les sauvegardes restent sur le même VPS. Une copie hors du serveur viendra plus
 
 ## Changer le mot de passe ou le téléphone de double authentification
 
-Relancez `npm run admin:init`, mettez à jour les trois credentials `site-admin-…` dans Jenkins,
+Relancez `docker exec -it site-jln node outils/preparer-secrets.mjs`, mettez à jour les trois credentials `site-admin-…` dans Jenkins,
 puis relancez le job. Les sessions ouvertes restent valides au plus 7 jours.
