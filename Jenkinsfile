@@ -3,21 +3,22 @@ pipeline {
   agent any
   options { disableConcurrentBuilds(); timeout(time: 20, unit: 'MINUTES') }
   triggers { githubPush() }
+  // Secrets : un credential « Secret text » par valeur, dans Jenkins uniquement (masqués dans les journaux).
+  environment {
+    ADMIN_EMAIL         = credentials('site-admin-email')
+    ADMIN_PASSWORD_HASH = credentials('site-admin-password-hash')
+    ADMIN_TOTP_SECRET   = credentials('site-admin-totp-secret')
+    GARAGE_RPC_SECRET   = credentials('garage-rpc-secret')
+    GARAGE_ADMIN_TOKEN  = credentials('garage-admin-token')
+    S3_ACCESS_KEY       = credentials('site-s3-access-key')
+    S3_SECRET_KEY       = credentials('site-s3-secret-key')
+  }
   stages {
     stage('Construire l’image') {
-      steps {
-        withCredentials([file(credentialsId: 'site-jln-env', variable: 'SITE_ENV_FILE')]) {
-          sh 'docker compose -p site-jln build --pull'
-        }
-      }
+      steps { sh 'docker compose -p site-jln build --pull' }
     }
     stage('Déployer') {
-      steps {
-        // Secrets : fichier secret « site-jln-env » dans les credentials Jenkins.
-        withCredentials([file(credentialsId: 'site-jln-env', variable: 'SITE_ENV_FILE')]) {
-          sh 'docker compose -p site-jln up -d --remove-orphans'
-        }
-      }
+      steps { sh 'docker compose -p site-jln up -d --remove-orphans' }
     }
     stage('Vérifier') {
       steps {
