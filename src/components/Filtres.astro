@@ -1,0 +1,27 @@
+---
+// Rangée de filtres (.filters / .chip). Les éléments filtrés portent data-filtre="valeurs séparées par des espaces".
+interface Props { cible: string; options: string[]; tout?: string; vide?: string }
+const { cible, options, tout = 'Tous', vide } = Astro.props;
+---
+<div class="filters" data-filtres={cible}>
+  <button class="chip" type="button" aria-pressed="true" data-f="">{tout}</button>
+  {options.map((o) => <button class="chip" type="button" aria-pressed="false" data-f={o}>{o}</button>)}
+  <slot />
+</div>
+{vide && <p class="empty" data-vide={cible}>{vide}</p>}
+<script>
+  document.querySelectorAll<HTMLElement>('[data-filtres]').forEach((box) => {
+    const cible = box.dataset.filtres!;
+    const items = [...document.querySelectorAll<HTMLElement>(`#${cible} [data-filtre]`)];
+    const vide = document.querySelector<HTMLElement>(`[data-vide="${cible}"]`);
+    box.querySelectorAll<HTMLButtonElement>('.chip').forEach((c) =>
+      c.addEventListener('click', () => {
+        box.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+        const f = c.dataset.f ?? '';
+        let n = 0;
+        items.forEach((it) => { const on = !f || it.dataset.filtre!.split(' ').includes(f); it.style.display = on ? '' : 'none'; n += +on; });
+        if (vide) vide.style.display = n ? 'none' : 'block';
+      }),
+    );
+  });
+</script>
