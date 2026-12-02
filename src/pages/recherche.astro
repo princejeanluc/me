@@ -1,0 +1,39 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { DOMAINES } from '../data/domaines';
+---
+<Base titre="Rechercher" planche="Recherche" description="Rechercher dans les projets, modèles et contenus.">
+  <PageHead titre="Rechercher" chapo="Projets, modèles, articles et connaissances." />
+  <section class="band" style="padding-top:32px"><div class="wrap" style="max-width:900px">
+    <form class="sbox" id="sf" role="search"><input id="sq" name="q" aria-label="Rechercher" placeholder="Un mot-clé : risque, segmentation, Python…" autocomplete="off" /><button type="submit">Rechercher</button></form>
+    <div class="filters" style="border:0;padding:16px 0 0">{DOMAINES.map((d) => <button class="chip" type="button" data-q={d.nom} aria-pressed="false">{d.nom}</button>)}</div>
+    <p class="note" id="sc" style="margin-top:20px" role="status"></p>
+    <ul class="res" id="sr"></ul>
+  </div></section>
+</Base>
+<script>
+  type Item = { k: string; t: string; x: string; h: string; tg: string };
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+  const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const q = document.getElementById('sq') as HTMLInputElement;
+  const sc = document.getElementById('sc')!, sr = document.getElementById('sr')!;
+  const idx: Item[] = await (await fetch('/recherche.json')).json();
+  const hl = (s: string, v: string) => {
+    if (!v) return esc(s);
+    const i = norm(s).indexOf(norm(v));
+    return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + v.length)) + '</mark>' + esc(s.slice(i + v.length));
+  };
+  const run = () => {
+    const v = q.value.trim();
+    const r = v ? idx.filter((it) => norm(`${it.t} ${it.x} ${it.tg}`).includes(norm(v))) : idx;
+    sc.textContent = !v ? `${idx.length} éléments publiés` : r.length ? `${r.length} résultat${r.length > 1 ? 's' : ''} pour « ${v} »` : `Aucun résultat pour « ${v} ». Essayez un domaine ci-dessus.`;
+    sr.innerHTML = r.map((it) => `<li><a href="${esc(it.h)}"><span class="k">${esc(it.k)}</span><span><b>${hl(it.t, v)}</b>${hl(it.x, v)}</span></a></li>`).join('');
+    const u = new URL(location.href); v ? u.searchParams.set('q', v) : u.searchParams.delete('q'); history.replaceState(null, '', u);
+  };
+  q.value = new URLSearchParams(location.search).get('q') ?? '';
+  q.addEventListener('input', run);
+  document.getElementById('sf')!.addEventListener('submit', (e) => { e.preventDefault(); run(); });
+  document.querySelectorAll<HTMLButtonElement>('[data-q]').forEach((c) => c.addEventListener('click', () => { q.value = c.dataset.q!; run(); }));
+  run();
+</script>

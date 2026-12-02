@@ -1,0 +1,18 @@
+---
+// En-tête des pages intérieures (classe .ph1 de la maquette) : fil d'Ariane, titre, chapô, illustration.
+interface Props { titre: string; chapo?: string; illustration?: string; ariane?: { href?: string; label: string }[] }
+const { titre, chapo, illustration, ariane = [] } = Astro.props;
+---
+<section class="ph1"><div class="wrap">
+  <div>
+    {ariane.length > 0 && (
+      <nav class="crumb" aria-label="Fil d’Ariane">
+        {ariane.map((a, i) => <>{i > 0 && ' / '}{a.href ? <a href={a.href}>{a.label}</a> : <span>{a.label}</span>}</>)}
+      </nav>
+    )}
+    <h1>{titre}</h1>
+    {chapo && <p>{chapo}</p>}
+    <slot />
+  </div>
+  {illustration && <div class="ill"><img src={illustration} alt="" /></div>}
+</div></section>
