@@ -14,6 +14,7 @@ import { SITE } from '../data/site';
 
 interface Props { titre?: string; description?: string; planche: string }
 const { titre, description = `${SITE.nom}, ${SITE.titre}. ${SITE.accroche}.`, planche } = Astro.props;
+const chemin = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.titre}`;
 ---
 <!doctype html>
@@ -23,7 +24,7 @@ const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.tit
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site)} />
+    <link rel="canonical" href={new URL(chemin, Astro.site)} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL('/images/portrait.webp', Astro.site)} />

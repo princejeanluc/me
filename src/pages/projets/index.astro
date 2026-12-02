@@ -1,10 +1,11 @@
 ---
+export const prerender = false; // contenu lu dans la base à chaque visite
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
 import Filtres from '../../components/Filtres.astro';
 import { DOMAINES } from '../../data/domaines';
 import { projetsPublies } from '../../lib/contenu';
-const projets = await projetsPublies();
+const projets = projetsPublies();
 ---
 <Base titre="Projets" planche="Projets" description="Les problèmes abordés, le processus de conception et les solutions proposées.">
   <PageHead titre="Projets réalisés" chapo="Les problèmes abordés, le processus de conception et les solutions proposées. Filtrez par domaine." illustration="/images/iso.webp" ariane={[{ href: '/', label: 'Accueil' }, { label: 'Projets' }]} />

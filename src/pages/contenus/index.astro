@@ -1,11 +1,12 @@
 ---
+export const prerender = false; // contenu lu dans la base à chaque visite
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
 import Filtres from '../../components/Filtres.astro';
 import Icon from '../../components/Icon.astro';
 import { SITE } from '../../data/site';
 import { articlesPublies, fmtDate } from '../../lib/contenu';
-const contenus = await articlesPublies();
+const contenus = articlesPublies();
 ---
 <Base titre="Contenus" planche="Contenus" description="Articles, vidéos et formats courts : découvertes, méthodes, partages de connaissances.">
   <PageHead titre="Contenus" chapo="Articles, vidéos et formats courts : découvertes, méthodes, partages de connaissances." illustration="/images/onde.webp" ariane={[{ href: '/', label: 'Accueil' }, { label: 'Contenus' }]} />
