@@ -5,10 +5,7 @@ import Admin from '../../layouts/Admin.astro';
 export const prerender = false;
 
 const ECRANS: Record<string, { titre: string; sousTitre: string; texte: string }> = {
-  pages: { titre: 'Pages', sousTitre: 'Liste, statuts et filtres', texte: 'La liste de toutes vos pages arrive à l’étape 5b, avec l’éditeur.' },
-  editeur: { titre: 'Nouvelle page', sousTitre: 'Éditeur', texte: 'L’éditeur (blocs par type, Markdown, images, tags, publication) arrive à l’étape 5b.' },
   cv: { titre: 'CV', sousTitre: 'Un CV général public, et autant de CV par offre que nécessaire', texte: 'Le dépôt du CV général et des CV par offre, avec leurs liens privés, arrive à l’étape 6.' },
-  taxonomie: { titre: 'Types de pages et tags', sousTitre: 'Structure du contenu', texte: 'La gestion des tags secondaires arrive à l’étape 5b.' },
   commentaires: { titre: 'Commentaires', sousTitre: 'Modération', texte: 'La modération des commentaires arrive à l’étape 7, avec Remark42.' },
 };
 const ecran = ECRANS[Astro.params.section ?? ''];
