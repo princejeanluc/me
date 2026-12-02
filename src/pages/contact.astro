@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import Icon from '../components/Icon.astro';
+import { SITE } from '../data/site';
+---
+<Base titre="Contact" planche="Contact" description="Recrutement, collaboration ou question : écrivez-moi.">
+  <PageHead titre="Parlons de votre problème" chapo="Recrutement, collaboration ou simple question : je réponds sous 48 heures ouvrées." ariane={[{ href: '/', label: 'Accueil' }, { label: 'Contact' }]} />
+  <section class="band" style="padding-top:40px"><div class="wrap about">
+    <form class="form" id="cf" data-email={SITE.email}>
+      <label for="k">Vous êtes<select id="k" name="profil"><option>Recruteur</option><option>Futur collaborateur</option><option>Lecteur / follower</option><option>Autre</option></select></label>
+      <div class="row2"><label for="n">Nom<input id="n" name="nom" required autocomplete="name" /></label><label for="e">E-mail<input id="e" name="email" type="email" required autocomplete="email" /></label></div>
+      <label for="o">Objet<input id="o" name="objet" required /></label>
+      <label for="m">Message<textarea id="m" name="message" required></textarea></label>
+      <button class="btn" type="submit" style="justify-self:start">Envoyer le message</button>
+      <div class="ok" id="ok" role="status"><b style="font-family:var(--sans)">Votre messagerie s’ouvre avec le message prêt.</b> Si rien ne s’ouvre, écrivez directement à {SITE.email}.</div>
+    </form>
+    <div class="contact" style="grid-template-columns:1fr">
+      <div><ul>
+        <li><Icon name="mail" /><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
+        <li><Icon name="yt" /><a href={SITE.reseaux.youtube}>YouTube : JLN</a></li>
+        <li><Icon name="tt" /><a href={SITE.reseaux.tiktok}>TikTok : JLN</a></li>
+        <li><Icon name="li" /><a href={SITE.reseaux.linkedin}>LinkedIn</a></li>
+      </ul></div>
+      <div style="display:flex;gap:20px;align-items:center"><img class="qr" src="/images/qr.webp" alt="QR code LinkedIn" style="width:120px" /><span>Scannez pour me retrouver sur LinkedIn.</span></div>
+    </div>
+  </div></section>
+</Base>
+<script>
+  // Étape 4 : le formulaire prépare un e-mail. L'étape 7 le remplacera par un envoi serveur (SMTP + Turnstile).
+  const f = document.getElementById('cf') as HTMLFormElement;
+  const q = new URLSearchParams(location.search);
+  if (q.get('objet') === 'cv') {
+    (f.querySelector('#k') as HTMLSelectElement).value = 'Recruteur';
+    (f.querySelector('#o') as HTMLInputElement).value = 'Demande de CV adapté à une offre';
+  }
+  f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const d = new FormData(f);
+    const corps = `${d.get('message')}\n\n${d.get('nom')} (${d.get('profil')}) · ${d.get('email')}`;
+    location.href = `mailto:${f.dataset.email}?subject=${encodeURIComponent(String(d.get('objet')))}&body=${encodeURIComponent(corps)}`;
+    document.getElementById('ok')!.classList.add('on');
+  });
+</script>
