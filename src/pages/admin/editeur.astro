@@ -1,0 +1,355 @@
+---
+// Éditeur de l'espace privé (maquette : écran « Admin · Éditeur »).
+//   /admin/editeur?type=projet               nouvelle page
+//   /admin/editeur?type=projet&slug=posa     modification
+import Admin from '../../layouts/Admin.astro';
+import { DOMAINES } from '../../data/domaines';
+import { TYPES_ARTICLE, type TypePage } from '../../lib/schemas';
+import {
+  ADRESSES, BLOCS_PROJET, LIBELLES, assemblerBlocs, compterTags, decouperBlocs, enregistrerPage, estDomaine, estType,
+  lirePage, listerPages, premierParagraphe, slugifier, supprimerPage,
+} from '../../lib/edition';
+
+export const prerender = false;
+
+const q = Astro.url.searchParams;
+let type: TypePage = estType(q.get('type')) ? (q.get('type') as TypePage) : 'projet';
+let slugCourant = q.get('slug') ?? '';
+let page = slugCourant ? lirePage(type, slugCourant) : null;
+if (slugCourant && !page) return Astro.redirect('/admin/pages', 303);
+
+let erreurs: string[] = [];
+const texte = (f: FormData, n: string) => String(f.get(n) ?? '').trim();
+const optionnel = (s: string) => (s ? s : undefined);
+
+// Valeurs affichées dans le formulaire (page existante, ou saisie refusée à réafficher).
+let d: Record<string, any> = page ? { ...page.donnees } : { annee: new Date().getFullYear(), date: new Date().toISOString().slice(0, 10), type: 'Article', ordre: 100, tags: [] };
+let tags: string[] = page ? [...(page.donnees.domaines ?? []), ...(page.donnees.domaine ? [page.donnees.domaine] : []), ...(page.donnees.tags ?? [])] : [];
+let blocs: string[] = type === 'projet' ? decouperBlocs(page?.corps ?? '') : [];
+let corps = type === 'article' ? (page?.corps ?? '') : '';
+let slugSaisi = page?.slug ?? '';
+let statut: 'publie' | 'brouillon' = page?.statut ?? 'brouillon';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = texte(f, 'action');
+  if (action === 'supprimer') {
+    if (page && f.get('confirmer') === 'on') {
+      supprimerPage(type, page.slug);
+      return Astro.redirect(`/admin/pages?supprime=${encodeURIComponent(page.titre)}`, 303);
+    }
+    erreurs.push('Pour supprimer, cochez d’abord « Je confirme la suppression ».');
+  } else {
+    tags = [...new Set(texte(f, 'tags').split(',').map((t) => t.trim()).filter(Boolean))];
+    const domaines = tags.filter(estDomaine);
+    const secondaires = tags.filter((t) => !estDomaine(t));
+    const titre = texte(f, 'titre');
+    slugSaisi = slugifier(texte(f, 'slug') || titre);
+    statut = action === 'publier' ? 'publie' : 'brouillon';
+    const communs = { titre, tags: secondaires, description: optionnel(texte(f, 'description')) };
+    if (type === 'projet') {
+      blocs = BLOCS_PROJET.map((_, i) => String(f.get(`bloc${i}`) ?? '').replace(/\r\n/g, '\n').trim());
+      corps = assemblerBlocs(blocs);
+      d = {
+        ...communs, resume: texte(f, 'resume'), domaines, annee: Number(texte(f, 'annee')) || undefined,
+        couverture: texte(f, 'couverture'), cadre: optionnel(texte(f, 'cadre')), periode: optionnel(texte(f, 'periode')),
+        probleme: optionnel(texte(f, 'probleme')) ?? premierParagraphe(blocs[0]),
+        solution: optionnel(texte(f, 'solution')) ?? premierParagraphe(blocs[2]),
+        resultat: optionnel(texte(f, 'resultat')) ?? premierParagraphe(blocs[3]),
+        liens: texte(f, 'liens').split('\n').map((l) => l.split('|').map((x) => x.trim())).filter(([l, u]) => l && u).map(([label, url]) => ({ label, url })),
+        enAvant: f.get('enAvant') === 'on', ordre: Number(texte(f, 'ordre')) || 100,
+      };
+    } else if (type === 'article') {
+      corps = String(f.get('corps') ?? '').replace(/\r\n/g, '\n').trim();
+      d = { ...communs, chapo: texte(f, 'chapo'), date: texte(f, 'date'), type: texte(f, 'format'), duree: texte(f, 'duree'), domaine: domaines.length === 1 ? domaines[0] : undefined, lien: optionnel(texte(f, 'lien')) };
+    } else {
+      corps = '';
+      d = { ...communs, utilite: texte(f, 'utilite'), besoin: texte(f, 'besoin'), domaine: domaines.length === 1 ? domaines[0] : undefined, projet: texte(f, 'projet') };
+    }
+    const r = enregistrerPage({ type, ancienSlug: page?.slug, slug: slugSaisi, statut, donnees: d, corps });
+    if (r.ok) return Astro.redirect(`/admin/editeur?type=${type}&slug=${r.slug}&ok=${statut}`, 303);
+    erreurs = r.erreurs;
+    Astro.response.status = 422;
+  }
+}
+
+const nouveau = !page;
+const libelle = LIBELLES[type];
+const adresse = (s: string) => (type === 'modele' ? '/modeles' : `${ADRESSES[type]}${s}`);
+const enLigne = page?.statut === 'publie' ? (type === 'article' && page.donnees.type !== 'Article' ? page.donnees.lien : adresse(page.slug)) : null;
+const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Douala' });
+const sousTitre = page ? `${page.statut === 'publie' ? 'Publié' : 'Brouillon'} · enregistré le ${fmt.format(new Date(page.modifie.replace(' ', 'T') + 'Z'))}` : 'Pas encore enregistré';
+const ok = q.get('ok');
+const projets = listerPages().filter((p) => p.type === 'projet').map((p) => p.titre);
+const suggestions = compterTags().map((t) => t.nom);
+const domaineTags = new Set(DOMAINES.map((x) => x.nom));
+---
+<Admin titre={nouveau ? `Nouveau ${libelle.toLowerCase()}` : d.titre || page!.titre} sousTitre={sousTitre} courant={nouveau ? '/admin/editeur' : '/admin/pages'}>
+  <Fragment slot="actions">
+    {type !== 'modele' && <button type="button" class="btn ghost sm" id="apercu" aria-pressed="false">Aperçu</button>}
+    {enLigne && <a class="btn ghost sm" href={enLigne} target="_blank" rel="noopener">Voir en ligne</a>}
+    <button class="btn ghost sm" form="ed" name="action" value="brouillon">{statut === 'publie' && !nouveau ? 'Repasser en brouillon' : 'Enregistrer le brouillon'}</button>
+    <button class="btn sm" form="ed" name="action" value="publier">{page?.statut === 'publie' ? 'Mettre à jour' : 'Publier'}</button>
+  </Fragment>
+
+  {ok === 'publie' && page && (
+    <div class="auto on" role="status"><h3>Publié. Le site s’est mis à jour tout seul :</h3><ul>
+      {type === 'projet' && <><li>La page <a href={adresse(page.slug)}>{adresse(page.slug)}</a> existe, avec le gabarit Projet.</li>
+        <li>Le projet apparaît dans la <a href="/projets">liste des projets</a>{page.donnees.domaines?.length ? ` et sous les filtres ${page.donnees.domaines.join(', ')}` : ''}.</li>
+        <li>Les <a href={`/domaines/${DOMAINES.find((x) => x.nom === page!.donnees.domaines?.[0])?.slug ?? 'datascience'}`}>pages domaine</a> correspondantes le listent.</li>
+        {page.donnees.enAvant && <li>Il entre dans les projets phares de l’<a href="/">accueil</a> (case cochée).</li>}</>}
+      {type === 'article' && <><li>{page.donnees.type === 'Article' ? <>La page <a href={adresse(page.slug)}>{adresse(page.slug)}</a> existe.</> : 'La vidéo est listée.'}</li>
+        <li>Il apparaît dans les <a href="/contenus">contenus</a>, sur l’<a href="/">accueil</a> et sur sa page domaine.</li></>}
+      {type === 'modele' && <li>Le modèle apparaît dans le <a href="/modeles">catalogue des modèles</a> et sur sa page domaine.</li>}
+      <li>La <a href="/recherche">recherche</a> l’inclut.</li>
+    </ul></div>
+  )}
+  {ok === 'brouillon' && <div class="auto on" role="status"><h3>Brouillon enregistré.</h3><p style="margin:0">Il n’est pas visible sur le site tant qu’il n’est pas publié.</p></div>}
+  {erreurs.length > 0 && <div class="auto on err" role="alert"><h3>Rien n’a été enregistré :</h3><ul>{erreurs.map((e) => <li>{e}</li>)}</ul></div>}
+
+  <div class="ed">
+    <form class="form" id="ed" method="post" action={`/admin/editeur?type=${type}${page ? `&slug=${page.slug}` : ''}`}>
+      <label for="et">Titre<input id="et" name="titre" value={d.titre ?? ''} required /></label>
+      <div class="row2">
+        <label for="ety">Type de page<select id="ety" disabled={!nouveau} data-type>
+          {(Object.keys(LIBELLES) as TypePage[]).map((t) => <option value={t} selected={t === type}>{LIBELLES[t]}</option>)}
+        </select></label>
+        <label for="es">Adresse<input id="es" name="slug" value={slugSaisi} placeholder={`${type === 'modele' ? 'identifiant' : ADRESSES[type] + '…'} (créée depuis le titre si vide)`} /></label>
+      </div>
+
+      <div class="form-l"><span id="tgl">Tags</span>
+        <div class="tags-in" id="tg" data-domaines={JSON.stringify([...domaineTags])}>
+          <input id="tgi" list="tgs" placeholder="Ajouter un tag puis Entrée" aria-labelledby="tgl" />
+        </div>
+        <datalist id="tgs">{suggestions.map((s) => <option value={s} />)}</datalist>
+        <input type="hidden" name="tags" id="tgv" value={tags.join(', ')} />
+        <small class="note">{type === 'projet' ? 'Au moins un des six domaines (tags principaux, en orchidée).' : 'Exactement un des six domaines comme tag principal (en orchidée).'} Les autres tags sont libres.</small>
+      </div>
+
+      {type === 'projet' && <>
+        <label for="er">Résumé (une phrase, cartes et référencement)<input id="er" name="resume" value={d.resume ?? ''} required /></label>
+        <div class="row2">
+          <label for="ec">Cadre<input id="ec" name="cadre" value={d.cadre ?? ''} placeholder="Stage, Orange Cameroun" /></label>
+          <label for="ep">Période<input id="ep" name="periode" value={d.periode ?? ''} placeholder="Fév. – août 2025" /></label>
+        </div>
+        <div class="row2">
+          <label for="ea">Année<input id="ea" name="annee" type="number" min="2000" max="2100" value={d.annee ?? ''} required /></label>
+          <label for="el">Liens (un par ligne : Libellé | https://…)<textarea id="el" name="liens" style="min-height:46px">{(d.liens ?? []).map((l: any) => `${l.label} | ${l.url}`).join('\n')}</textarea></label>
+        </div>
+        <p class="note" style="margin:0">Le type « Projet » propose ces blocs :</p>
+        {BLOCS_PROJET.map((b, i) => (
+          <div class="blk"><h4 id={`bl${i}`}>{b}</h4>
+            <div class="toolbar" role="toolbar" aria-label={`Mise en forme : ${b}`}><button type="button" data-cmd="g" aria-label="Gras">G</button><button type="button" data-cmd="i" aria-label="Italique"><i>I</i></button><button type="button" data-cmd="h2">H2</button><button type="button" data-cmd="lien">Lien</button><button type="button" data-cmd="image">Image</button><button type="button" data-cmd="code">Code</button></div>
+            <textarea name={`bloc${i}`} aria-labelledby={`bl${i}`}>{blocs[i]}</textarea>
+            <div class="prose apercu" hidden></div>
+          </div>
+        ))}
+      </>}
+
+      {type === 'article' && <>
+        <div class="row2">
+          <label for="ef">Format<select id="ef" name="format">{TYPES_ARTICLE.map((t) => <option selected={d.type === t}>{t}</option>)}</select></label>
+          <label for="edt">Date<input id="edt" name="date" type="date" value={String(d.date ?? '').slice(0, 10)} required /></label>
+        </div>
+        <div class="row2">
+          <label for="edu">Durée<input id="edu" name="duree" value={d.duree ?? ''} placeholder="6 min" required /></label>
+          <label for="eli">Lien de la vidéo (YouTube, TikTok)<input id="eli" name="lien" type="url" value={d.lien ?? ''} placeholder="https://…" /></label>
+        </div>
+        <label for="ech">Chapô<textarea id="ech" name="chapo" style="min-height:70px" required>{d.chapo ?? ''}</textarea></label>
+        <div class="blk"><h4 id="blc">Corps</h4>
+          <div class="toolbar" role="toolbar" aria-label="Mise en forme du corps"><button type="button" data-cmd="g" aria-label="Gras">G</button><button type="button" data-cmd="i" aria-label="Italique"><i>I</i></button><button type="button" data-cmd="h2">H2</button><button type="button" data-cmd="lien">Lien</button><button type="button" data-cmd="image">Image</button><button type="button" data-cmd="code">Code</button></div>
+          <textarea name="corps" aria-labelledby="blc" style="min-height:320px">{corps}</textarea>
+          <div class="prose apercu" hidden></div>
+        </div>
+      </>}
+
+      {type === 'modele' && <>
+        <label for="eu">Utilité<textarea id="eu" name="utilite" style="min-height:70px" required>{d.utilite ?? ''}</textarea></label>
+        <div class="row2">
+          <label for="eb">Type de besoin<input id="eb" name="besoin" value={d.besoin ?? ''} placeholder="Pilotage commercial" required /></label>
+          <label for="epr">Projet lié<select id="epr" name="projet"><option value="">Aucun</option>{projets.map((t) => <option selected={d.projet === t}>{t}</option>)}</select></label>
+        </div>
+      </>}
+    </form>
+
+    <aside style="display:grid;gap:20px">
+      <div class="panel"><h3>Publication</h3>
+        <p class="note" style="margin:0 0 10px">Statut : {page ? (page.statut === 'publie' ? 'Publié' : 'Brouillon') : 'Nouveau'}</p>
+        {type === 'projet' && <>
+          <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="enAvant" form="ed" checked={d.enAvant} /> Mettre en avant sur l’accueil</label>
+          <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px">Ordre sur l’accueil <input type="number" name="ordre" form="ed" value={d.ordre ?? 100} min="1" style="width:80px;min-height:44px;border:1px solid var(--line2);padding:0 8px" /></label>
+        </>}
+      </div>
+      {type === 'projet' && (
+        <div class="panel"><h3>Carte de l’accueil</h3>
+          <div class="form" style="gap:10px">
+            {([['probleme', 'Problème abordé'], ['solution', 'Solution proposée'], ['resultat', 'Résultat']] as const).map(([n, l]) => (
+              <label for={`c-${n}`}>{l}<textarea id={`c-${n}`} name={n} form="ed" style="min-height:70px" placeholder="Si vide : début du bloc correspondant.">{d[n] ?? ''}</textarea></label>
+            ))}
+          </div>
+        </div>
+      )}
+      {type === 'projet' && (
+        <div class="panel"><h3>Image de couverture</h3>
+          <div style="border:1px dashed var(--line2);padding:16px;text-align:center">
+            <img id="couv-img" src={d.couverture || undefined} alt="" style="max-height:120px;margin:0 auto 10px" hidden={!d.couverture} />
+            <label class="btn ghost sm" style="cursor:pointer">{d.couverture ? 'Remplacer' : 'Ajouter une image'}<input type="file" id="couv-file" accept="image/*" hidden /></label>
+            <p class="note" id="couv-etat" role="status" style="margin:8px 0 0"></p>
+          </div>
+          <input type="hidden" name="couverture" form="ed" id="couv" value={d.couverture ?? ''} />
+        </div>
+      )}
+      <div class="panel"><h3>Référencement</h3>
+        <div class="form" style="gap:10px"><label for="sd">Description<textarea id="sd" name="description" form="ed" style="min-height:80px" placeholder="Si vide : le résumé ou le chapô.">{d.description ?? ''}</textarea></label></div>
+      </div>
+      {page && (
+        <div class="panel"><h3>Supprimer</h3>
+          <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="confirmer" form="ed" /> Je confirme la suppression</label>
+          <button class="btn ghost sm" form="ed" name="action" value="supprimer" formnovalidate>Supprimer définitivement</button>
+        </div>
+      )}
+    </aside>
+  </div>
+  <input type="file" id="img-file" accept="image/*" hidden />
+</Admin>
+
+<script>
+  const $ = <T extends Element>(s: string) => document.querySelector<T>(s);
+  const form = $<HTMLFormElement>('#ed')!;
+  let modifie = false;
+  form.addEventListener('input', () => (modifie = true));
+  form.addEventListener('submit', () => (modifie = false));
+  window.addEventListener('beforeunload', (e) => { if (modifie) e.preventDefault(); });
+
+  // Type de page (nouvelle page uniquement) : recharge le gabarit correspondant.
+  $<HTMLSelectElement>('[data-type]')?.addEventListener('change', (e) => {
+    location.href = `/admin/editeur?type=${(e.target as HTMLSelectElement).value}`;
+  });
+
+  // --- tags en pastilles ---
+  const zone = $<HTMLDivElement>('#tg')!, saisie = $<HTMLInputElement>('#tgi')!, valeur = $<HTMLInputElement>('#tgv')!;
+  const domaines: string[] = JSON.parse(zone.dataset.domaines!);
+  let tags = valeur.value.split(',').map((t) => t.trim()).filter(Boolean);
+  const normal = (t: string) => domaines.find((d) => d.toLowerCase() === t.toLowerCase()) ?? t;
+  function dessiner() {
+    zone.querySelectorAll('.tag').forEach((n) => n.remove());
+    for (const t of tags) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = domaines.includes(t) ? 'tag o' : 'tag';
+      b.textContent = `${t} ×`;
+      b.setAttribute('aria-label', `Retirer le tag ${t}`);
+      b.onclick = () => { tags = tags.filter((x) => x !== t); maj(); saisie.focus(); };
+      zone.insertBefore(b, saisie);
+    }
+  }
+  function maj() { valeur.value = tags.join(', '); modifie = true; dessiner(); }
+  function ajouter() {
+    const t = normal(saisie.value.replace(/,/g, ' ').trim().slice(0, 40));
+    if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) { tags.push(t); maj(); }
+    saisie.value = '';
+  }
+  saisie.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); ajouter(); }
+    else if (e.key === 'Backspace' && !saisie.value && tags.length) { tags.pop(); maj(); }
+  });
+  saisie.addEventListener('change', () => { if (saisie.value) ajouter(); });
+  form.addEventListener('submit', () => { if (saisie.value) ajouter(); });
+  dessiner();
+
+  // Les zones de texte s'agrandissent avec leur contenu.
+  const ajuster = (t: HTMLTextAreaElement) => { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight + 2, 900)}px`; };
+  document.querySelectorAll<HTMLTextAreaElement>('.blk textarea').forEach((t) => { ajuster(t); t.addEventListener('input', () => ajuster(t)); });
+
+  // --- envoi de fichiers ---
+  async function envoyer(fichier: File): Promise<string> {
+    const fd = new FormData();
+    fd.append('fichier', fichier);
+    const r = await fetch('/admin/media', { method: 'POST', body: fd });
+    const j = await r.json().catch(() => ({ erreur: 'Réponse illisible du serveur.' }));
+    if (!r.ok) throw new Error(j.erreur ?? 'Échec de l’envoi.');
+    return j.url;
+  }
+
+  // --- barre de mise en forme ---
+  const choixImage = $<HTMLInputElement>('#img-file')!;
+  let cible: HTMLTextAreaElement | null = null;
+  function inserer(zoneTexte: HTMLTextAreaElement, avant: string, apres = '', defaut = '') {
+    const { selectionStart: a, selectionEnd: b, value } = zoneTexte;
+    const sel = value.slice(a, b) || defaut;
+    zoneTexte.setRangeText(avant + sel + apres, a, b, 'end');
+    zoneTexte.setSelectionRange(a + avant.length, a + avant.length + sel.length);
+    zoneTexte.focus();
+    modifie = true;
+  }
+  document.querySelectorAll<HTMLButtonElement>('.toolbar button').forEach((b) => b.addEventListener('click', () => {
+    const t = b.closest('.blk')!.querySelector('textarea')!;
+    const multi = t.value.slice(t.selectionStart, t.selectionEnd).includes('\n');
+    switch (b.dataset.cmd) {
+      case 'g': return inserer(t, '**', '**', 'texte en gras');
+      case 'i': return inserer(t, '_', '_', 'texte en italique');
+      case 'h2': return inserer(t, '\n## ', '\n', 'Intertitre');
+      case 'lien': return inserer(t, '[', '](https://)', 'texte du lien');
+      case 'code': return multi ? inserer(t, '\n```\n', '\n```\n') : inserer(t, '`', '`', 'code');
+      case 'image': cible = t; choixImage.click();
+    }
+  }));
+  choixImage.addEventListener('change', async () => {
+    const f = choixImage.files?.[0];
+    if (!f || !cible) return;
+    const t = cible;
+    const repere = `![Envoi de ${f.name}…]()`;
+    inserer(t, '', '', '');
+    t.setRangeText(repere, t.selectionStart, t.selectionEnd, 'end');
+    try {
+      const url = await envoyer(f);
+      const pos = t.value.indexOf(repere);
+      const texteAlt = 'Décrire l’image ici';
+      t.setRangeText(`![${texteAlt}](${url})`, pos, pos + repere.length, 'end');
+      t.focus();
+      t.setSelectionRange(pos + 2, pos + 2 + texteAlt.length); // texte alternatif sélectionné, prêt à être remplacé
+    } catch (e) {
+      const pos = t.value.indexOf(repere);
+      t.setRangeText('', pos, pos + repere.length, 'end');
+      alert((e as Error).message);
+    }
+    choixImage.value = '';
+  });
+
+  // --- image de couverture ---
+  const couvFichier = $<HTMLInputElement>('#couv-file');
+  couvFichier?.addEventListener('change', async () => {
+    const f = couvFichier.files?.[0];
+    const etat = $<HTMLParagraphElement>('#couv-etat')!;
+    if (!f) return;
+    etat.textContent = 'Envoi en cours…';
+    try {
+      const url = await envoyer(f);
+      $<HTMLInputElement>('#couv')!.value = url;
+      const img = $<HTMLImageElement>('#couv-img')!;
+      img.src = url;
+      img.hidden = false;
+      etat.textContent = 'Image prête. Pensez à enregistrer.';
+      modifie = true;
+    } catch (e) {
+      etat.textContent = (e as Error).message;
+    }
+  });
+
+  // --- aperçu ---
+  const btnApercu = $<HTMLButtonElement>('#apercu');
+  btnApercu?.addEventListener('click', async () => {
+    const actif = btnApercu.getAttribute('aria-pressed') !== 'true';
+    btnApercu.setAttribute('aria-pressed', String(actif));
+    btnApercu.textContent = actif ? 'Modifier' : 'Aperçu';
+    for (const blk of document.querySelectorAll<HTMLDivElement>('.blk')) {
+      const t = blk.querySelector('textarea')!, vue = blk.querySelector<HTMLDivElement>('.apercu')!, barre = blk.querySelector<HTMLDivElement>('.toolbar')!;
+      if (actif) {
+        const r = await fetch('/admin/apercu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: t.value }) });
+        vue.innerHTML = r.ok ? await r.text() : '<p>Aperçu indisponible.</p>';
+      }
+      t.hidden = barre.hidden = actif;
+      vue.hidden = !actif;
+    }
+  });
+</script>
