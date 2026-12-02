@@ -16,6 +16,11 @@ pipeline {
     SMTP_PASSWORD       = credentials('site-smtp-password')
     TURNSTILE_SITE_KEY  = credentials('site-turnstile-site-key')
     TURNSTILE_SECRET_KEY = credentials('site-turnstile-secret-key')
+    UMAMI_APP_SECRET    = credentials('umami-app-secret')
+    UMAMI_DB_PASSWORD   = credentials('umami-db-password')
+    UMAMI_USER          = credentials('site-umami-user')
+    UMAMI_PASSWORD      = credentials('site-umami-password')
+    UMAMI_WEBSITE_ID    = credentials('site-umami-website-id')
   }
   stages {
     stage('Construire l’image') {
