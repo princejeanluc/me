@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maquette site JLN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="mk" role="toolbar" aria-label="Outils de la maquette">
+ <b>Maquette v2</b><span class="nm">Site de Prince Jean Luc De Nteppe</span>
+ <label for="scr" class="nm">Écran</label><select id="scr" aria-label="Choisir un écran"></select>
+ <div class="seg" role="group" aria-label="Appareil"><button data-v="d" aria-pressed="true">Bureau</button><button data-v="m" aria-pressed="false">Mobile</button></div>
+ <span class="sp"></span>
+ <a class="lk" href="#flows">User flows</a><a class="lk" href="#direction">Direction artistique</a>
+</div>
+<div class="stage" id="stage"><div class="frame" id="app"><p style="padding:40px;font-family:sans-serif">Chargement de la maquette…</p></div></div>
+<script src="app.js"></script>
+</body>
+</html>

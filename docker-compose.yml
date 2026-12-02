@@ -1,0 +1,25 @@
+# Site princejeanluc.work, exposé par le Traefik existant (réseau "web", entrypoint "websecure", certresolver "le").
+services:
+  site:
+    build: .
+    image: site-jln:latest
+    container_name: site-jln
+    restart: unless-stopped
+    networks:
+      - web
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.site.rule=Host(`princejeanluc.work`) || Host(`www.princejeanluc.work`)"
+      - "traefik.http.routers.site.entrypoints=websecure"
+      - "traefik.http.routers.site.tls=true"
+      - "traefik.http.routers.site.tls.certresolver=le"
+      - "traefik.http.routers.site.middlewares=site-www"
+      - "traefik.http.middlewares.site-www.redirectregex.regex=^https://www\\.princejeanluc\\.work/(.*)"
+      - "traefik.http.middlewares.site-www.redirectregex.replacement=https://princejeanluc.work/$${1}"
+      - "traefik.http.middlewares.site-www.redirectregex.permanent=true"
+      - "traefik.http.services.site.loadbalancer.server.port=4321"
+
+networks:
+  web:
+    external: true

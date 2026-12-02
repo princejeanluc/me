@@ -1,0 +1,17 @@
+---
+import Icon from './Icon.astro';
+import { SITE } from '../data/site';
+---
+<section class="band" style="background:var(--paper)"><div class="wrap">
+  <div class="sh"><h2>Mes contacts</h2><a class="btn" href="/contact">Écrire un message</a></div>
+  <div class="contact" style="background:#fff">
+    <div><b style="font:500 16px var(--sans);display:flex;gap:10px;align-items:center;color:var(--navy)">LinkedIn</b><img class="qr" src="/images/qr.webp" alt="QR code vers le profil LinkedIn" style="margin-top:14px" loading="lazy" /></div>
+    <div><ul>
+      <li><Icon name="mail" /><a href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
+      <li><Icon name="yt" /><a href={SITE.reseaux.youtube}>YouTube : JLN</a></li>
+      <li><Icon name="tt" /><a href={SITE.reseaux.tiktok}>TikTok : JLN</a></li>
+      <li><Icon name="li" /><a href={SITE.reseaux.linkedin}>LinkedIn</a></li>
+    </ul></div>
+    <div class="ph"><img src="/images/contact.webp" alt={`Photo de ${SITE.nom}`} loading="lazy" /></div>
+  </div>
+</div></section>

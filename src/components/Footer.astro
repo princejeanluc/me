@@ -1,0 +1,23 @@
+---
+import Logo from './Logo.astro';
+import { SITE } from '../data/site';
+interface Props { planche: string }
+const { planche } = Astro.props;
+---
+<footer class="ft">
+  <div class="wrap">
+    <div class="cols">
+      <div><a class="brand" href="/" style="color:#fff"><Logo mono="#FCECDE" /><span>{SITE.nom}<small style="color:#BDB7AF">{SITE.titre}</small></span></a></div>
+      <div><h5>Travaux</h5><a href="/projets">Projets</a><a href="/modeles">Modèles</a><a href="/domaines/datascience">Domaines</a></div>
+      <div><h5>Contenus</h5><a href="/contenus">Articles</a><a href="/contenus">Médias</a><a href="/recherche">Rechercher</a></div>
+      <div><h5>Suivre</h5><a href={SITE.reseaux.linkedin}>LinkedIn</a><a href={SITE.reseaux.youtube}>YouTube : JLN</a><a href={SITE.reseaux.tiktok}>TikTok : JLN</a></div>
+    </div>
+    <div class="cart" aria-label="Cartouche">
+      <div><Logo mono="#FCECDE" /></div>
+      <div><small>Projet</small>Portfolio {SITE.nom}</div>
+      <div><small>Planche</small>{planche}</div>
+      <div><small>Échelle</small>1:1</div>
+      <div><small>Année</small>{SITE.annee}</div>
+    </div>
+  </div>
+</footer>

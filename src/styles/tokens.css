@@ -1,0 +1,17 @@
+/* Tokens extraits de design/maquette/styles.css — source unique des couleurs et polices */
+:root{
+  color-scheme:light;
+  --navy:#0B1F3A;
+  --cream:#FCECDE;
+  --orchid:#CC79CD;
+  --orchid-ink:#8A3B8E;
+  --paper:#F5F7FA;
+  --ink:#1A1A1A;
+  --warm:#32302D;
+  --grey:#A1A1A1;
+  --line:rgba(11,31,58,.16);
+  --line2:rgba(11,31,58,.34);
+  --sans:"Space Grotesk",system-ui,sans-serif;
+  --serif:"Crimson Text",Georgia,serif
+}
+:root{--mkh:0px}

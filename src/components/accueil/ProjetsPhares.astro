@@ -1,0 +1,43 @@
+---
+import { getCollection } from 'astro:content';
+const projets = (await getCollection('projets', (p) => p.data.enAvant && !p.data.brouillon))
+  .sort((a, b) => a.data.ordre - b.data.ordre)
+  .slice(0, 5);
+---
+{projets.length > 0 && (
+<section class="band"><div class="wrap">
+  <div class="sh"><h2>Mes projets phares</h2><a class="voir" href="/projets">Tous les projets</a></div>
+  <div class="car" id="car" tabindex="0" aria-label="Projets phares">
+    {projets.map((p) => (
+      <article class="slide">
+        <div class="shot"><img src={p.data.couverture} alt={`Capture de ${p.data.titre}`} loading="lazy" /></div>
+        <div>
+          <h3>{p.data.titre}</h3><p style="font-size:19px">{p.data.resume}</p>
+          {p.data.probleme && <><h4>Problème abordé</h4><p>{p.data.probleme}</p></>}
+          {p.data.solution && <><h4>Solution proposée</h4><p>{p.data.solution}</p></>}
+          {p.data.resultat && <><h4>Résultat</h4><p>{p.data.resultat}</p></>}
+          {!p.data.solution && <div style="margin-top:14px">{p.data.domaines.map((d) => <span class="tag">{d}</span>)}</div>}
+          <p style="margin-top:18px"><a class="voir" href={`/projets/${p.id}`}>Voir plus</a></p>
+        </div>
+      </article>
+    ))}
+  </div>
+  <div class="car-nav"><button class="btn ghost" id="prev">Précédent</button><div class="dots" id="dots">{projets.map((_, i) => <span class:list={{ on: i === 0 }}></span>)}</div><button class="btn" id="next">Suivant</button></div>
+</div></section>
+)}
+<script>
+  const car = document.getElementById('car');
+  if (car) {
+    const prev = document.getElementById('prev') as HTMLButtonElement;
+    const next = document.getElementById('next') as HTMLButtonElement;
+    const dots = [...document.querySelectorAll('#dots span')];
+    const n = dots.length;
+    const go = (d: number) => { const w = car.clientWidth; car.scrollTo({ left: Math.round(car.scrollLeft / w + d) * w, behavior: 'smooth' }); };
+    prev.onclick = () => go(-1);
+    next.onclick = () => go(1);
+    car.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') go(1); if (e.key === 'ArrowLeft') go(-1); });
+    const sync = () => { const i = Math.round(car.scrollLeft / car.clientWidth); dots.forEach((d, j) => d.classList.toggle('on', i === j)); prev.disabled = i === 0; next.disabled = i === n - 1; };
+    car.addEventListener('scroll', sync, { passive: true });
+    sync();
+  }
+</script>

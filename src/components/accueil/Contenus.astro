@@ -1,0 +1,20 @@
+---
+import { getCollection } from 'astro:content';
+const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+const derniers = (await getCollection('articles', (a) => !a.data.brouillon))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
+  .slice(0, 3);
+---
+<section class="band"><div class="wrap">
+  <div class="sh"><div><h2>Contenus</h2><p>L’ensemble de mon activité éditoriale.</p></div></div>
+  <div class="two">
+    <a class="tile" href="/contenus#medias"><div class="im"><img src="/images/medias.webp" alt="" loading="lazy" /></div><h3>Mes contenus média</h3><p>Vidéos YouTube et formats courts TikTok.</p><span class="voir">Voir</span></a>
+    <a class="tile" href="/contenus#articles"><div class="im"><img src="/images/articles.webp" alt="" loading="lazy" /></div><h3>Mes articles</h3><p>Découvertes, méthodes et retours d’expérience.</p><span class="voir">Voir</span></a>
+  </div>
+  <h3 style="font-size:22px;margin:56px 0 14px">Derniers publiés</h3>
+  {derniers.length > 0 ? (
+    <ul class="list">{derniers.map((a) => <li><a href={`/contenus/${a.id}`}><span class="d">{fmt.format(a.data.date)}</span><div><h4>{a.data.titre}</h4></div><span class="m">{a.data.type} · {a.data.duree}</span></a></li>)}</ul>
+  ) : (
+    <p class="list" style="padding:18px 0;margin:0;color:#4b4843">Les premiers articles arrivent bientôt. En attendant, retrouvez-moi sur LinkedIn.</p>
+  )}
+</div></section>

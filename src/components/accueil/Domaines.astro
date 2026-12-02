@@ -1,0 +1,11 @@
+---
+import Constellation from '../Constellation.astro';
+import { DOMAINES } from '../../data/domaines';
+---
+<section class="band" style="background:var(--paper)"><div class="wrap dom">
+  <div class="fig"><Constellation /></div>
+  <div><h2 style="font-size:clamp(32px,3.6vw,48px)">Domaines explorés</h2>
+    <p>Mon quotidien, l’expression de ma curiosité. Face à un problème, il est souvent judicieux de comprendre au minimum les métiers transverses.</p>
+    <ul>{DOMAINES.map((d) => <li><i class:list={{ f: d.plein }}></i><div><b>{d.nom}</b><br />{d.texte}</div></li>)}</ul>
+  </div>
+</div></section>

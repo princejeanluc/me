@@ -1,0 +1,15 @@
+---
+import { DOMAINES } from '../data/domaines';
+const [centre, ...autres] = DOMAINES;
+---
+<svg viewBox="0 0 600 430" role="img" aria-label="Domaines explorés, DataScience au centre">
+  <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="7" fill="#CC79CD" /></pattern></defs>
+  {autres.map((d) => <line x1={centre.x} y1={centre.y} x2={d.x} y2={d.y} stroke="#0B1F3A" stroke-width="1" stroke-dasharray="3 5" opacity=".45" />)}
+  {DOMAINES.map((d) => (
+    <a href={`/domaines/${d.slug}`} aria-label={d.nom}>
+      <circle cx={d.x} cy={d.y} r={d.r + 9} fill="none" stroke="url(#hatch)" stroke-width="12" stroke-dasharray={`${d.r * 1.6} ${d.r * 0.35}`} />
+      <circle class="core" cx={d.x} cy={d.y} r={d.r} fill={d.plein ? '#CC79CD' : '#fff'} />
+      <text x={d.x} y={d.y + 5} text-anchor="middle" fill="#0B1F3A" style={`font-size:${d.r > 70 ? 20 : 15}px`}>{d.nom}</text>
+    </a>
+  ))}
+</svg>

@@ -1,0 +1,29 @@
+---
+import Logo from './Logo.astro';
+import Icon from './Icon.astro';
+import { SITE, NAV } from '../data/site';
+const path = Astro.url.pathname;
+---
+<header class="hd" id="hd">
+  <div class="wrap">
+    <a class="brand" href="/"><Logo /><span>{SITE.nom}<small>{SITE.titre}</small></span></a>
+    <nav class="nav" aria-label="Principale">
+      {NAV.map((n) => <a href={n.href} class:list={{ on: path.startsWith(n.href) }}>{n.label}</a>)}
+    </nav>
+    <a class="icob" href="/recherche" aria-label="Rechercher"><Icon name="search" /></a>
+    <a class="btn sm ct" href="/contact">Me contacter</a>
+    <button class="icob burger" id="burger" aria-label="Menu" aria-expanded="false"><Icon name="menu" /></button>
+  </div>
+  <nav class="mnav" aria-label="Mobile">
+    {NAV.map((n) => <a href={n.href}>{n.label}</a>)}
+    <a href="/contact">Me contacter</a>
+  </nav>
+</header>
+<script>
+  const b = document.getElementById('burger');
+  const h = document.getElementById('hd');
+  b?.addEventListener('click', () => {
+    h?.classList.toggle('open');
+    b.setAttribute('aria-expanded', String(h?.classList.contains('open')));
+  });
+</script>
