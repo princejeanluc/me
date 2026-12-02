@@ -1,0 +1,36 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { getDb } from '../../lib/db';
+
+export const prerender = false;
+
+const TYPES: Record<string, string> = { projet: 'Projet', article: 'Article', modele: 'Modèle', media: 'Média', page: 'Page simple' };
+const d = getDb();
+const compte = (sql: string, ...p: string[]) => (d.prepare(sql).get(...p) as { n: number }).n;
+const publies = (type: string) => compte("SELECT count(*) AS n FROM pages WHERE type = ? AND statut = 'publie'", type);
+const kpis = [
+  ['Projets publiés', publies('projet')],
+  ['Articles publiés', publies('article')],
+  ['Modèles publiés', publies('modele')],
+  ['Brouillons', compte("SELECT count(*) AS n FROM pages WHERE statut = 'brouillon'")],
+] as const;
+const recentes = d.prepare('SELECT type, slug, titre, statut, modifie FROM pages ORDER BY modifie DESC, titre LIMIT 8').all() as { type: string; slug: string; titre: string; statut: string; modifie: string }[];
+const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+---
+<Admin titre="Tableau de bord" sousTitre="Vue d’ensemble du contenu" courant="/admin">
+  <a slot="actions" class="btn sm" href="/admin/editeur">Nouvelle page</a>
+  <div class="kpis">{kpis.map(([label, n]) => <div><small>{label}</small><b>{n}</b></div>)}</div>
+  <div class="g2">
+    <div class="tw"><table class="tbl">
+      <thead><tr><th>Dernières modifications</th><th>Type</th><th>Statut</th><th>Modifiée</th></tr></thead>
+      <tbody>{recentes.map((p) => (
+        <tr><td><a href={`/admin/editeur?type=${p.type}&slug=${p.slug}`}>{p.titre}</a></td><td>{TYPES[p.type] ?? p.type}</td>
+          <td><span class:list={['st', p.statut === 'publie' ? 'p' : 'b']}>{p.statut === 'publie' ? 'Publié' : 'Brouillon'}</span></td>
+          <td>{fmt.format(new Date(p.modifie.replace(' ', 'T') + 'Z'))}</td></tr>
+      ))}</tbody>
+    </table></div>
+    <div class="panel"><h3>Statistiques de visite</h3>
+      <p class="note" style="margin:0">Visiteurs, pages vues, lecture moyenne, intérêt par domaine et provenance s’afficheront ici dès qu’Umami sera installé (étape 7).</p>
+    </div>
+  </div>
+</Admin>

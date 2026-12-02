@@ -5,10 +5,19 @@ pipeline {
   triggers { githubPush() }
   stages {
     stage('Construire l’image') {
-      steps { sh 'docker compose -p site-jln build --pull' }
+      steps {
+        withCredentials([file(credentialsId: 'site-jln-env', variable: 'SITE_ENV_FILE')]) {
+          sh 'docker compose -p site-jln build --pull'
+        }
+      }
     }
     stage('Déployer') {
-      steps { sh 'docker compose -p site-jln up -d --remove-orphans' }
+      steps {
+        // Secrets : fichier secret « site-jln-env » dans les credentials Jenkins.
+        withCredentials([file(credentialsId: 'site-jln-env', variable: 'SITE_ENV_FILE')]) {
+          sh 'docker compose -p site-jln up -d --remove-orphans'
+        }
+      }
     }
     stage('Vérifier') {
       steps {

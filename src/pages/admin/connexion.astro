@@ -1,0 +1,49 @@
+---
+import Base from '../../layouts/Base.astro';
+import Logo from '../../components/Logo.astro';
+import { SITE } from '../../data/site';
+import { COOKIE_SESSION } from '../../middleware';
+import { DUREE_SESSION_MS, compteConfigure, connecter, doubleAuthActive, ipClient } from '../../lib/auth';
+
+export const prerender = false;
+
+if (Astro.locals.admin) return Astro.redirect('/admin', 303);
+
+const MESSAGES = {
+  invalide: 'Identifiants ou code incorrects.',
+  bloque: 'Trop de tentatives. Réessayez dans 15 minutes.',
+  'non-configure': 'L’espace privé n’est pas encore configuré sur le serveur (voir docs/espace-prive.md).',
+} as const;
+
+let erreur = compteConfigure() ? '' : MESSAGES['non-configure'];
+let email = '';
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  email = String(f.get('email') ?? '');
+  const r = await connecter(ipClient(Astro.request, Astro.clientAddress), email, String(f.get('motdepasse') ?? ''), String(f.get('code') ?? ''));
+  if (r.ok) {
+    Astro.cookies.set(COOKIE_SESSION, r.jeton, { path: '/admin', httpOnly: true, sameSite: 'strict', secure: import.meta.env.PROD, maxAge: DUREE_SESSION_MS / 1000 });
+    return Astro.redirect('/admin', 303);
+  }
+  erreur = MESSAGES[r.raison];
+  Astro.response.status = r.raison === 'bloque' ? 429 : 401;
+}
+const totp = doubleAuthActive();
+---
+<Base titre="Connexion" planche="Admin · Connexion" prive>
+  <div class="login">
+    <div class="l"><img src="/images/constellation.webp" alt="" width="900" height="900" /></div>
+    <div class="r">
+      <form class="form" method="post" action="/admin/connexion">
+        <a class="brand" href="/"><Logo /><span>Espace privé<small>{SITE.nom}</small></span></a>
+        <h1 style="font-size:32px;margin:12px 0 4px">Connexion</h1>
+        {erreur && <p class="err" role="alert">{erreur}</p>}
+        <label for="lu">E-mail<input id="lu" name="email" type="email" autocomplete="username" required value={email} /></label>
+        <label for="lp">Mot de passe<input id="lp" name="motdepasse" type="password" autocomplete="current-password" required /></label>
+        {totp && <label for="lc">Code de l’application d’authentification<input id="lc" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required /></label>}
+        <button class="btn" type="submit">Se connecter</button>
+        <p class="note">Accès réservé au propriétaire.{totp ? ' Double authentification active.' : ' Double authentification recommandée.'}</p>
+      </form>
+    </div>
+  </div>
+</Base>

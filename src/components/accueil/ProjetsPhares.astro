@@ -1,8 +1,6 @@
 ---
-import { getCollection } from 'astro:content';
-const projets = (await getCollection('projets', (p) => p.data.enAvant && !p.data.brouillon))
-  .sort((a, b) => a.data.ordre - b.data.ordre)
-  .slice(0, 5);
+import { projetsEnAvant } from '../../lib/contenu';
+const projets = projetsEnAvant(5);
 ---
 {projets.length > 0 && (
 <section class="band"><div class="wrap">

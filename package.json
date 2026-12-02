@@ -12,17 +12,23 @@
     "preview": "astro preview",
     "check": "astro check",
     "start": "node ./dist/server/entry.mjs",
-    "compare": "node scripts/compare.mjs"
+    "compare": "node scripts/compare.mjs",
+    "admin:init": "node scripts/admin-init.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.15",
     "@fontsource/crimson-text": "^5.3.0",
     "@fontsource/space-grotesk": "^5.3.0",
-    "astro": "^7.4.14"
+    "astro": "^7.4.14",
+    "aws4fetch": "^1.0.20",
+    "github-slugger": "^2.0.0",
+    "marked": "^18.4.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.65.2",
+    "@types/node": "^22.20.7",
     "pixelmatch": "^8.0.0",
     "pngjs": "^7.0.0",
     "typescript": "^6.0.3"

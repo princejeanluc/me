@@ -6,8 +6,10 @@ import { chromium } from '@playwright/test';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { randomBytes, scryptSync } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 // écran de la maquette (#hash) → chemin du site. Ajouter une ligne à chaque écran intégré.
@@ -23,6 +25,8 @@ const ECRANS = {
   contact: '/contact',
   recherche: '/recherche',
   introuvable: '/cette-page-n-existe-pas',
+  'admin-connexion': '/admin/connexion',
+  'admin-tableau': '/admin',
 };
 const LARGEURS = [390, 1440];
 const SEUIL = Number(process.env.SEUIL ?? 4);
@@ -31,12 +35,18 @@ const maquette = pathToFileURL(resolve('design/maquette/index.html')).href;
 const out = resolve('compare');
 mkdirSync(out, { recursive: true });
 
+const EMAIL_TEST = 'comparaison@exemple.org';
+const MDP_TEST = process.env.COMPARE_MDP ?? 'comparaison-locale';
 let serveur;
 let base = process.env.SITE_URL;
 if (!base) {
   const port = 4329;
-  serveur = spawn('node', ['dist/server/entry.mjs'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1' }, stdio: 'ignore' });
-  base = `http://127.0.0.1:${port}`;
+  // Serveur jetable : base neuve (contenu initial) et compte de test sans double authentification.
+  const sel = randomBytes(16);
+  const empreinte = ['scrypt', 32768, 8, 1, sel.toString('base64url'), scryptSync(MDP_TEST, sel, 32, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }).toString('base64url')].join(':');
+  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', DATA_DIR: mkdtempSync(join(tmpdir(), 'compare-')), SAUVEGARDES: 'non', ADMIN_EMAIL: EMAIL_TEST, ADMIN_PASSWORD_HASH: empreinte, ADMIN_TOTP_SECRET: '' };
+  serveur = spawn('node', ['--disable-warning=ExperimentalWarning', 'dist/server/entry.mjs'], { env, stdio: 'ignore' });
+  base = `http://localhost:${port}`;
   for (let i = 0; i < 50; i++) {
     try { await fetch(base); break; } catch { await new Promise((r) => setTimeout(r, 200)); }
   }
@@ -47,6 +57,13 @@ const masquerBarre = '.mk{display:none!important} :root{--mkh:0px!important} *{t
 let echecs = 0;
 
 async function capture(page, url, cible, estMaquette) {
+  // Écrans privés : se connecter d'abord avec le compte de test (ou COMPARE_EMAIL / COMPARE_MDP).
+  if (!estMaquette && new URL(url).pathname.startsWith('/admin') && !url.endsWith('/admin/connexion')) {
+    await page.goto(new URL('/admin/connexion', url).href);
+    await page.fill('input[name=email]', process.env.COMPARE_EMAIL ?? EMAIL_TEST);
+    await page.fill('input[name=motdepasse]', MDP_TEST);
+    await Promise.all([page.waitForURL((u) => !u.pathname.endsWith('/connexion')), page.click('button[type=submit]')]);
+  }
   await page.goto(url, { waitUntil: 'load' });
   await page.addStyleTag({ content: masquerBarre });
   await page.evaluate(() => document.fonts.ready);

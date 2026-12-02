@@ -1,9 +1,6 @@
 ---
-import { getCollection } from 'astro:content';
-const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
-const derniers = (await getCollection('articles', (a) => !a.data.brouillon))
-  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
-  .slice(0, 3);
+import { articlesPublies, fmtDate as fmt } from '../../lib/contenu';
+const derniers = articlesPublies().slice(0, 3);
 ---
 <section class="band"><div class="wrap">
   <div class="sh"><div><h2>Contenus</h2><p>L’ensemble de mon activité éditoriale.</p></div></div>

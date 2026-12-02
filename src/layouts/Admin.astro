@@ -1,0 +1,36 @@
+---
+// Gabarit de l'espace privé : menu latéral bleu nuit + zone principale (maquette « adm »).
+import Base from './Base.astro';
+import Logo from '../components/Logo.astro';
+import { SITE } from '../data/site';
+
+interface Props { titre: string; sousTitre?: string; courant: string }
+const { titre, sousTitre, courant } = Astro.props;
+
+const MENU_ADMIN = [
+  ['/admin', 'Tableau de bord'],
+  ['/admin/pages', 'Pages'],
+  ['/admin/editeur', 'Nouvelle page'],
+  ['/admin/cv', 'CV'],
+  ['/admin/taxonomie', 'Types et tags'],
+  ['/admin/commentaires', 'Commentaires'],
+] as const;
+---
+<Base titre={`${titre} · Espace privé`} planche={`Admin · ${titre}`} prive>
+  <div class="adm">
+    <aside class="side">
+      <a class="brand" href="/admin" style="padding:0;border:0"><Logo mono="#FCECDE" /><span>Espace privé<small>{SITE.nom}</small></span></a>
+      {MENU_ADMIN.map(([href, label]) => <a href={href} class:list={{ on: href === courant }} aria-current={href === courant ? 'page' : undefined}>{label}</a>)}
+      <span class="sp"></span>
+      <a href="/">Voir le site</a>
+      <form method="post" action="/admin/deconnexion"><button type="submit">Se déconnecter</button></form>
+    </aside>
+    <main class="main">
+      <div class="top">
+        <div><h1>{titre}</h1>{sousTitre && <p>{sousTitre}</p>}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><slot name="actions" /></div>
+      </div>
+      <slot />
+    </main>
+  </div>
+</Base>

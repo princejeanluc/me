@@ -4,13 +4,12 @@ import PageHead from '../../components/PageHead.astro';
 import { DOMAINES } from '../../data/domaines';
 import { projetsPublies, articlesPublies, modeles } from '../../lib/contenu';
 
-export function getStaticPaths() {
-  return DOMAINES.map((d) => ({ params: { slug: d.slug }, props: { domaine: d } }));
-}
-const { domaine } = Astro.props;
-const projets = (await projetsPublies()).filter((p) => p.data.domaines.includes(domaine.nom));
-const articles = (await articlesPublies()).filter((a) => a.data.domaine === domaine.nom);
-const mods = (await modeles()).filter((m) => m.data.domaine === domaine.nom);
+export const prerender = false;
+const domaine = DOMAINES.find((d) => d.slug === Astro.params.slug);
+if (!domaine) return new Response(null, { status: 404 });
+const projets = projetsPublies().filter((p) => p.data.domaines.includes(domaine.nom));
+const articles = articlesPublies().filter((a) => a.data.domaine === domaine.nom);
+const mods = modeles().filter((m) => m.data.domaine === domaine.nom);
 ---
 <Base titre={domaine.nom} planche={`Domaine · ${domaine.nom}`} description={domaine.texte}>
   <PageHead titre={domaine.nom} chapo={domaine.texte} ariane={[{ href: '/', label: 'Accueil' }, { label: 'Domaines' }, { label: domaine.nom }]} />

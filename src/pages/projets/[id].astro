@@ -1,16 +1,17 @@
 ---
-import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import PageHead from '../../components/PageHead.astro';
 import { projetsPublies } from '../../lib/contenu';
+import { rendreMarkdown } from '../../lib/markdown';
 import { DOMAINES } from '../../data/domaines';
 
-export async function getStaticPaths() {
-  const projets = await projetsPublies();
-  return projets.map((p, i) => ({ params: { id: p.id }, props: { projet: p, suivant: projets[(i + 1) % projets.length] } }));
-}
-const { projet, suivant } = Astro.props;
-const { Content, headings } = await render(projet);
+export const prerender = false;
+const projets = projetsPublies();
+const i = projets.findIndex((p) => p.id === Astro.params.id);
+if (i < 0) return new Response(null, { status: 404 });
+const projet = projets[i];
+const suivant = projets[(i + 1) % projets.length];
+const { html, headings } = rendreMarkdown(projet.body);
 const sommaire = headings.filter((h) => h.depth === 2);
 const slug = (nom: string) => DOMAINES.find((d) => d.nom === nom)?.slug;
 ---
@@ -27,7 +28,7 @@ const slug = (nom: string) => DOMAINES.find((d) => d.nom === nom)?.slug;
     <div class="case">
       <nav class="toc" aria-label="Sommaire">{sommaire.map((h, i) => <a href={`#${h.slug}`} class:list={{ on: i === 0 }}>{h.text}</a>)}</nav>
       <div class="prose">
-        <Content />
+        <Fragment set:html={html} />
         <div style="margin-top:28px">{projet.data.domaines.map((d) => <a class="tag o" href={`/domaines/${slug(d)}`}>{d}</a>)}</div>
       </div>
     </div>

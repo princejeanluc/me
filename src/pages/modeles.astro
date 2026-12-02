@@ -1,9 +1,10 @@
 ---
+export const prerender = false; // contenu lu dans la base à chaque visite
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
 import { modeles, projetsPublies } from '../lib/contenu';
-const liste = await modeles();
-const projets = await projetsPublies();
+const liste = modeles();
+const projets = projetsPublies();
 const lien = (titre: string) => projets.find((p) => p.data.titre === titre);
 ---
 <Base titre="Modèles" planche="Modèles" description="Les modèles développés : utilité, problématique et type de besoin couvert.">

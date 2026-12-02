@@ -1,16 +1,16 @@
 ---
-import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { articlesPublies, fmtDate } from '../../lib/contenu';
+import { rendreMarkdown } from '../../lib/markdown';
 import { DOMAINES } from '../../data/domaines';
 import { SITE } from '../../data/site';
 
-export async function getStaticPaths() {
-  const tous = await articlesPublies();
-  return tous.filter((a) => a.data.type === 'Article').map((a) => ({ params: { id: a.id }, props: { article: a, autres: tous.filter((x) => x.id !== a.id && x.data.type === 'Article').slice(0, 2) } }));
-}
-const { article, autres } = Astro.props;
-const { Content } = await render(article);
+export const prerender = false;
+const tous = articlesPublies().filter((a) => a.data.type === 'Article');
+const article = tous.find((a) => a.id === Astro.params.id);
+if (!article) return new Response(null, { status: 404 });
+const autres = tous.filter((x) => x.id !== article.id).slice(0, 2);
+const { html } = rendreMarkdown(article.body);
 const dom = DOMAINES.find((d) => d.nom === article.data.domaine)!;
 const url = new URL(Astro.url.pathname, Astro.site).href;
 ---
@@ -21,7 +21,7 @@ const url = new URL(Astro.url.pathname, Astro.site).href;
     <p class="note" style="margin-top:16px">{fmtDate.format(article.data.date)} · {article.data.duree} de lecture</p>
   </div></div></section>
   <section class="band" style="padding-top:48px"><div class="wrap art">
-    <div class="prose"><Content /></div>
+    <div class="prose"><Fragment set:html={html} /></div>
     <aside>
       <section><h5>Domaine</h5><a class="tag o" href={`/domaines/${dom.slug}`}>{dom.nom}</a></section>
       <section><h5>Partager</h5><a class="voir" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>Sur LinkedIn</a></section>
