@@ -1,13 +1,30 @@
-import { getCollection } from 'astro:content';
+import { getDb } from './db';
+import { schemaArticle, type Article, type Modele, type Projet, type TypePage } from './schemas';
+
+// Accès au contenu publié. Les objets gardent la forme { id, data, body } des anciennes
+// collections Astro, pour que les gabarits de page restent inchangés.
+export interface Entree<T> { id: string; data: T; body: string }
 
 export const fmtDate = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
 
-export async function projetsPublies() {
-  return (await getCollection('projets', (p) => !p.data.brouillon)).sort((a, b) => b.data.annee - a.data.annee || a.data.ordre - b.data.ordre);
+interface Ligne { slug: string; donnees: string; corps: string }
+
+function publies<T>(type: TypePage, lire: (brut: unknown) => T = (b) => b as T): Entree<T>[] {
+  const lignes = getDb()
+    .prepare("SELECT slug, donnees, corps FROM pages WHERE type = ? AND statut = 'publie'")
+    .all(type) as unknown as Ligne[];
+  return lignes.map((l) => ({ id: l.slug, data: lire(JSON.parse(l.donnees)), body: l.corps }));
 }
-export async function articlesPublies() {
-  return (await getCollection('articles', (a) => !a.data.brouillon)).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+
+export function projetsPublies(): Entree<Projet>[] {
+  return publies<Projet>('projet').sort((a, b) => b.data.annee - a.data.annee || a.data.ordre - b.data.ordre);
 }
-export async function modeles() {
-  return getCollection('modeles');
+export function projetsEnAvant(n = 5): Entree<Projet>[] {
+  return projetsPublies().filter((p) => p.data.enAvant).sort((a, b) => a.data.ordre - b.data.ordre).slice(0, n);
+}
+export function articlesPublies(): Entree<Article>[] {
+  return publies<Article>('article', (b) => schemaArticle.parse(b)).sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
+}
+export function modeles(): Entree<Modele>[] {
+  return publies<Modele>('modele').sort((a, b) => a.id.localeCompare(b.id));
 }
