@@ -15,7 +15,7 @@ const { html, headings } = rendreMarkdown(projet.body);
 const sommaire = headings.filter((h) => h.depth === 2);
 const slug = (nom: string) => DOMAINES.find((d) => d.nom === nom)?.slug;
 ---
-<Base titre={projet.data.titre} planche={`Projet · ${projet.data.titre}`} description={projet.data.resume}>
+<Base titre={projet.data.titre} planche={`Projet · ${projet.data.titre}`} description={projet.data.description ?? projet.data.resume}>
   <PageHead titre={projet.data.titre} chapo={projet.data.resume} ariane={[{ href: '/', label: 'Accueil' }, { href: '/projets', label: 'Projets' }, { label: projet.data.titre }]} />
   <section class="band" style="padding-top:40px"><div class="wrap">
     <div class="facts">
