@@ -440,7 +440,8 @@ h1,h2,h3,h4{font-family:var(--sans);font-weight:500;letter-spacing:-.02em;line-h
   .toc{display:none}
   .art{grid-template-columns:minmax(0,1fr)}
   .map{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .adm{grid-template-columns:minmax(0,1fr)}
+  .adm{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .cm{grid-template-columns:minmax(0,1fr)}
   .side{flex-direction:row;flex-wrap:wrap;padding:10px}
   .side .brand{margin:0 12px 0 4px}
   .side .sp{display:none}

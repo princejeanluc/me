@@ -179,7 +179,7 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
           <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="enAvant" form="ed" checked={d.enAvant} /> Mettre en avant sur l’accueil</label>
           <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px">Ordre sur l’accueil <input type="number" name="ordre" form="ed" value={d.ordre ?? 100} min="1" style="width:80px;min-height:44px;border:1px solid var(--line2);padding:0 8px" /></label>
         </>}
-        {type !== 'modele' && <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="commentaires" form="ed" checked={d.commentaires ?? true} /> Autoriser les commentaires</label>}
+        {type !== 'modele' && <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="commentaires" form="ed" checked={d.commentaires ?? type === 'article'} /> Autoriser les commentaires</label>}
       </div>
       {type === 'projet' && (
         <div class="panel"><h3>Carte de l’accueil</h3>
