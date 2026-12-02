@@ -4,7 +4,7 @@ import { getDb } from './db';
 
 // Espace privé : un seul compte, défini dans le .env du VPS (jamais dans le dépôt).
 //   ADMIN_EMAIL           adresse de connexion
-//   ADMIN_PASSWORD_HASH   empreinte scrypt générée par `npm run admin:init`
+//   ADMIN_PASSWORD_HASH   empreinte scrypt générée par outils/preparer-secrets.mjs
 //   ADMIN_TOTP_SECRET     clé de double authentification (base32), même script
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
 
@@ -88,8 +88,8 @@ export async function connecter(ip: string, email: string, motDePasse: string, c
   if (!compteConfigure()) return { ok: false, raison: 'non-configure' };
   if (estBloque(ip)) return { ok: false, raison: 'bloque' };
   const emailOk = email.trim().toLowerCase() === process.env.ADMIN_EMAIL!.trim().toLowerCase();
-  const mdpOk = await verifierMotDePasse(motDePasse, process.env.ADMIN_PASSWORD_HASH!); // toujours calculé : même durée
-  const totpOk = !doubleAuthActive() || verifierTotp(code, process.env.ADMIN_TOTP_SECRET!);
+  const mdpOk = await verifierMotDePasse(motDePasse, process.env.ADMIN_PASSWORD_HASH!.trim()); // toujours calculé : même durée
+  const totpOk = !doubleAuthActive() || verifierTotp(code, process.env.ADMIN_TOTP_SECRET!.trim());
   if (!(emailOk && mdpOk && totpOk)) {
     getDb().prepare('INSERT INTO tentatives (ip, ts) VALUES (?, ?)').run(ip, Date.now());
     return { ok: false, raison: 'invalide' };
