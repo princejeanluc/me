@@ -96,6 +96,11 @@ export function enregistrerPage(e: { type: TypePage; ancienSlug?: string; slug: 
     if (e.ancienSlug) {
       d.prepare("UPDATE pages SET slug = ?, titre = ?, statut = ?, donnees = ?, corps = ?, modifie = datetime('now') WHERE type = ? AND slug = ?")
         .run(e.slug, donnees.titre, e.statut, JSON.stringify(donnees), e.corps, e.type, e.ancienSlug);
+      if (e.slug !== e.ancienSlug) {
+        // Les commentaires et réactions suivent la page quand son adresse change.
+        d.prepare('UPDATE commentaires SET slug = ? WHERE type = ? AND slug = ?').run(e.slug, e.type, e.ancienSlug);
+        d.prepare('UPDATE OR IGNORE reactions SET slug = ? WHERE type = ? AND slug = ?').run(e.slug, e.type, e.ancienSlug);
+      }
     } else {
       d.prepare('INSERT INTO pages (type, slug, titre, statut, donnees, corps) VALUES (?, ?, ?, ?, ?, ?)')
         .run(e.type, e.slug, donnees.titre, e.statut, JSON.stringify(donnees), e.corps);
@@ -111,7 +116,10 @@ export function enregistrerPage(e: { type: TypePage; ancienSlug?: string; slug: 
 }
 
 export function supprimerPage(type: TypePage, slug: string): void {
-  getDb().prepare('DELETE FROM pages WHERE type = ? AND slug = ?').run(type, slug);
+  const d = getDb();
+  d.prepare('DELETE FROM pages WHERE type = ? AND slug = ?').run(type, slug);
+  d.prepare('DELETE FROM commentaires WHERE type = ? AND slug = ?').run(type, slug);
+  d.prepare('DELETE FROM reactions WHERE type = ? AND slug = ?').run(type, slug);
 }
 
 const NOMS_CHAMPS: Record<string, string> = {

@@ -31,6 +31,7 @@ const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.tit
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL('/images/portrait.webp', Astro.site)} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {!noindex && <script is:inline defer src="/suivi.js"></script>}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>

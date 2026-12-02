@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { getDb } from './db';
+import { envoyerEmail } from './contact';
 import { deposer, supprimer } from './stockage';
 import { slugifier } from './edition';
 
@@ -104,8 +105,18 @@ export function estRobot(ua: string | null): boolean {
   return !ua || ROBOTS.test(ua);
 }
 
+// Compte l'ouverture et prévient la propriétaire par e-mail (au plus une fois toutes les 6 heures par lien).
 export function noterOuverture(code: string): void {
-  getDb().prepare("UPDATE cv_offres SET ouvertures = ouvertures + 1, derniere_ouverture = datetime('now') WHERE code = ?").run(code);
+  const d = getDb();
+  const avant = d.prepare("SELECT entreprise, poste, ouvertures, derniere_ouverture IS NULL OR derniere_ouverture < datetime('now', '-6 hours') AS prevenir FROM cv_offres WHERE code = ?")
+    .get(code) as { entreprise: string; poste: string; ouvertures: number; prevenir: number } | undefined;
+  d.prepare("UPDATE cv_offres SET ouvertures = ouvertures + 1, derniere_ouverture = datetime('now') WHERE code = ?").run(code);
+  if (avant?.prevenir) {
+    void envoyerEmail(
+      `CV ouvert : ${avant.entreprise} · ${avant.poste}`,
+      `Le lien de CV pour « ${avant.poste} » chez ${avant.entreprise} vient d’être ouvert (ouverture n° ${avant.ouvertures + 1}).\n\nDétail : https://princejeanluc.work/admin/cv`,
+    );
+  }
 }
 export function noterTelechargement(code: string): void {
   getDb().prepare('UPDATE cv_offres SET telechargements = telechargements + 1 WHERE code = ?').run(code);

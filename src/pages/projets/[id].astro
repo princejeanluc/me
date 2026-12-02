@@ -4,6 +4,9 @@ import PageHead from '../../components/PageHead.astro';
 import { projetsPublies } from '../../lib/contenu';
 import { rendreMarkdown } from '../../lib/markdown';
 import { DOMAINES } from '../../data/domaines';
+import Commentaires from '../../components/Commentaires.astro';
+import { deposerCommentaire } from '../../lib/commentaires';
+import { ipClient } from '../../lib/auth';
 
 export const prerender = false;
 const projets = projetsPublies();
@@ -14,6 +17,14 @@ const suivant = projets[(i + 1) % projets.length];
 const { html, headings } = rendreMarkdown(projet.body);
 const sommaire = headings.filter((h) => h.depth === 2);
 const slug = (nom: string) => DOMAINES.find((d) => d.nom === nom)?.slug;
+const ip = ipClient(Astro.request, Astro.clientAddress);
+const ouverts = projet.data.commentaires;
+let envoi;
+if (Astro.request.method === 'POST' && ouverts) {
+  envoi = await deposerCommentaire(await Astro.request.formData(), 'projet', projet.id, projet.data.titre, ip);
+  if (envoi.ok) return Astro.redirect(`/projets/${projet.id}?commentaire=merci#commentaires`, 303);
+  Astro.response.status = 400;
+}
 ---
 <Base titre={projet.data.titre} planche={`Projet · ${projet.data.titre}`} description={projet.data.description ?? projet.data.resume}>
   <PageHead titre={projet.data.titre} chapo={projet.data.resume} ariane={[{ href: '/', label: 'Accueil' }, { href: '/projets', label: 'Projets' }, { label: projet.data.titre }]} />
@@ -30,6 +41,7 @@ const slug = (nom: string) => DOMAINES.find((d) => d.nom === nom)?.slug;
       <div class="prose">
         <Fragment set:html={html} />
         <div style="margin-top:28px">{projet.data.domaines.map((d) => <a class="tag o" href={`/domaines/${slug(d)}`}>{d}</a>)}</div>
+        {ouverts && <Commentaires type="projet" slug={projet.id} ip={ip} envoi={envoi} />}
       </div>
     </div>
     <div class="next"><a href="/projets"><small>Retour</small><b>Tous les projets</b></a>{suivant.id !== projet.id && <a href={`/projets/${suivant.id}`}><small>Projet suivant</small><b>{suivant.data.titre}</b></a>}</div>

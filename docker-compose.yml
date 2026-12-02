@@ -4,6 +4,7 @@
 # Données persistantes sur l'hôte, hors du dépôt :
 #   /opt/site-jln/data     base SQLite + sauvegardes quotidiennes
 #   /opt/site-jln/garage   fichiers (images, PDF, CV privés)
+#   /opt/site-jln/umami    base PostgreSQL des statistiques
 services:
   site:
     build: .
@@ -21,6 +22,14 @@ services:
       ADMIN_TOTP_SECRET: ${ADMIN_TOTP_SECRET:?}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
       S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+      SMTP_USER: ${SMTP_USER:?}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?}
+      UMAMI_URL: http://umami:3000
+      UMAMI_USER: ${UMAMI_USER:?}
+      UMAMI_PASSWORD: ${UMAMI_PASSWORD:?}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:?}
     volumes:
       - /opt/site-jln/data:/data
     depends_on:
@@ -53,6 +62,49 @@ services:
     volumes:
       - /opt/site-jln/garage/meta:/var/lib/garage/meta
       - /opt/site-jln/garage/data:/var/lib/garage/data
+    networks:
+      - interne
+
+  # Statistiques de visite : stats.princejeanluc.work. Le site lit les chiffres par le réseau interne.
+  umami:
+    image: umamisoftware/umami:3.5.0
+    container_name: umami-jln
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:?}@umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:?}
+      DISABLE_TELEMETRY: "1"
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    networks:
+      - web
+      - interne
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.stats.rule=Host(`stats.princejeanluc.work`)"
+      - "traefik.http.routers.stats.entrypoints=websecure"
+      - "traefik.http.routers.stats.tls=true"
+      - "traefik.http.routers.stats.tls.certresolver=le"
+      - "traefik.http.services.stats.loadbalancer.server.port=3000"
+
+  # Base de données d'Umami, joignable seulement par Umami.
+  umami-db:
+    image: postgres:17-alpine
+    container_name: umami-db-jln
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:?}
+    volumes:
+      - /opt/site-jln/umami/db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami -d umami"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - interne
 

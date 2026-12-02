@@ -1,0 +1,62 @@
+---
+import Admin from '../../layouts/Admin.astro';
+import { enAttente, listerCommentaires, moderer, repondre, supprimerCommentaire } from '../../lib/commentaires';
+
+export const prerender = false;
+
+// Modération : un commentaire arrive « en attente ». Approuver le publie, Répondre le publie avec votre réponse, Rejeter le masque.
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const id = Number(f.get('id'));
+  const action = String(f.get('action'));
+  if (Number.isInteger(id) && id > 0) {
+    if (action === 'approuver') moderer(id, 'publie');
+    else if (action === 'rejeter') moderer(id, 'rejete');
+    else if (action === 'supprimer') supprimerCommentaire(id);
+    else if (action === 'repondre') repondre(id, String(f.get('reponse') ?? ''));
+  }
+  return Astro.redirect(`/admin/commentaires#c${id}`, 303);
+}
+
+const liste = listerCommentaires();
+const attente = enAttente();
+const ADRESSE = { article: '/contenus/', projet: '/projets/' } as const;
+const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Douala' });
+const date = (s: string) => fmt.format(new Date(s.replace(' ', 'T') + 'Z'));
+const sous = attente === 0 ? 'Aucun commentaire en attente' : `${attente} en attente de relecture`;
+---
+<Admin titre="Commentaires" sousTitre={sous} courant="/admin/commentaires">
+  <div class="panel">
+    {liste.length === 0 && <p class="note" style="margin:0">Aucun commentaire pour l’instant. Ils apparaîtront ici dès qu’un visiteur en écrira un sous un article ou un projet.</p>}
+    {liste.map((c) => (
+      <div class="cm" id={`c${c.id}`}>
+        <div><b style="color:var(--navy)">{c.nom}</b> <small>sur « <a href={`${ADRESSE[c.type]}${c.slug}#commentaires`}>{c.titre ?? c.slug}</a> » · {date(c.recu)} · {c.email}</small>
+          <p>{c.texte}</p>
+          {c.reponse && <p class="note" style="margin-top:8px">Votre réponse : {c.reponse}</p>}
+        </div>
+        <div class="acts">
+          {c.statut === 'publie' && <span class="st p">Publié</span>}
+          {c.statut === 'rejete' && <span class="st b">Rejeté</span>}
+          {c.statut === 'attente' && <form method="post"><input type="hidden" name="id" value={c.id} /><button class="btn sm" name="action" value="approuver">Approuver</button></form>}
+          {c.statut !== 'rejete' && <button class="btn ghost sm" type="button" data-repondre={c.id} aria-expanded="false" aria-controls={`r${c.id}`}>Répondre</button>}
+          {c.statut !== 'rejete'
+            ? <form method="post"><input type="hidden" name="id" value={c.id} /><button class="btn ghost sm" name="action" value="rejeter">Rejeter</button></form>
+            : <form method="post"><input type="hidden" name="id" value={c.id} /><button class="btn ghost sm" name="action" value="supprimer">Supprimer</button></form>}
+        </div>
+        <form class="form" method="post" id={`r${c.id}`} hidden style="grid-column:1/-1;max-width:none">
+          <input type="hidden" name="id" value={c.id} /><input type="hidden" name="action" value="repondre" />
+          <label>Votre réponse (publiée sous le commentaire, qui est publié aussi)<textarea name="reponse" maxlength="3000">{c.reponse ?? ''}</textarea></label>
+          <button class="btn sm" style="justify-self:start">Publier la réponse</button>
+        </form>
+      </div>
+    ))}
+  </div>
+</Admin>
+<script>
+  document.querySelectorAll<HTMLButtonElement>('[data-repondre]').forEach((b) => b.addEventListener('click', () => {
+    const f = document.getElementById(`r${b.dataset.repondre}`)!;
+    f.hidden = !f.hidden;
+    b.setAttribute('aria-expanded', String(!f.hidden));
+    if (!f.hidden) f.querySelector('textarea')!.focus();
+  }));
+</script>

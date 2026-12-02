@@ -18,16 +18,16 @@ Data science au centre ; domaines autour : Dev, DevOps, UX, Actuariat, Graphisme
 
 ## Pile technique
 - Astro (TypeScript), adaptateur `@astrojs/node` en mode standalone (le serveur sert les CV privés et le formulaire de contact).
-- Contenu : collections Astro en Markdown/MDX + Keystatic pour l'espace privé.
+- Contenu : base SQLite du site (dans le volume Docker), éditée depuis l'espace privé sur mesure (/admin). Fichiers dans Garage (S3 auto-hébergé).
   Types de pages : projet, article, modèle, média, page simple. Les tags principaux = les six domaines.
 - CSS : fichiers CSS simples avec variables, repris de `design/maquette/styles.css`. Pas de Tailwind.
-- Recherche : Pagefind. Statistiques : Umami auto-hébergé. Commentaires : Remark42 auto-hébergé.
+- Recherche : Pagefind. Statistiques : Umami auto-hébergé. Commentaires : maison (SQLite), relus avant publication. E-mails : Gmail (mot de passe d'application).
 - CV par offre : routes serveur Astro + SQLite, PDF dans un volume Docker hors du dépôt.
 - Polices auto-hébergées via Fontsource. Détail et justification : `docs/choix-techniques.md`.
 
 ## Hébergement et déploiement
 - VPS de la propriétaire, Docker. Traefik est DÉJÀ le reverse proxy : chaque conteneur est exposé par des labels Traefik, sur le réseau Docker de Traefik. Ne pas ajouter d'autre proxy.
-- Domaine : princejeanluc.work (Cloudflare, proxy, SSL « Full (strict) »). Sous-domaines : apex + www (site), preview (branche develop), stats (Umami), comments (Remark42), jk (Jenkins, derrière Cloudflare Access).
+- Domaine : princejeanluc.work (Cloudflare, proxy, SSL « Full (strict) »). Sous-domaines : apex + www (site), preview (branche develop), stats (Umami), jk (Jenkins, derrière Cloudflare Access).
 - Reprendre le style des labels du conteneur tldraw existant (entrypoint, certresolver, réseau).
 - Jenkins (déjà en conteneur sur le VPS) : webhook GitHub sur `main` → `npm ci` → `npm run build` → tests → build de l'image Docker → redémarrage du conteneur `site`.
 - Jenkins n'est pas exposé publiquement : derrière Cloudflare Access.

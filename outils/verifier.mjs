@@ -2,6 +2,7 @@
 // Vérifie la configuration de l'espace privé, point par point, sans afficher aucun secret.
 // Sur le VPS :   docker exec -it site-jln node outils/verifier.mjs
 //                docker exec -it site-jln node outils/verifier.mjs --debloquer   (efface les tentatives échouées)
+//                docker exec -it site-jln node outils/verifier.mjs --email       (envoie un e-mail de test)
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -63,6 +64,56 @@ try {
 // 7. Stockage
 const s3 = env.S3_ACCESS_KEY && env.S3_ACCESS_KEY !== 'a-definir';
 console.log(s3 ? '• Stockage : clés renseignées' : '• Stockage : clés pas encore renseignées (normal avant l’initialisation de Garage)');
+
+// 8. E-mail du formulaire de contact (Gmail + mot de passe d'application)
+if (env.SMTP_USER && env.SMTP_PASSWORD) {
+  const { default: nodemailer } = await import('nodemailer');
+  const pass = env.SMTP_PASSWORD.replace(/\s+/g, '');
+  ligne(pass.length === 16, `Mot de passe d’application : ${pass.length} caractères (attendu : 16, espaces retirés)`);
+  const port = Number(env.SMTP_PORT ?? 465);
+  const t = nodemailer.createTransport({ host: env.SMTP_HOST ?? 'smtp.gmail.com', port, secure: port === 465, auth: { user: env.SMTP_USER.trim(), pass } });
+  try {
+    await t.verify();
+    ligne(true, 'Connexion au serveur d’e-mail : acceptée');
+    if (process.argv.includes('--email')) {
+      await t.sendMail({ from: env.SMTP_USER.trim(), to: (env.CONTACT_DESTINATAIRE ?? env.SMTP_USER).trim(), subject: 'Test du formulaire de contact', text: 'Si vous lisez ceci, l’envoi d’e-mails du site fonctionne.' });
+      ligne(true, 'E-mail de test envoyé : regardez votre boîte de réception.');
+    }
+  } catch (e) {
+    ligne(false, `Connexion au serveur d’e-mail refusée (${e.message}). Vérifiez l’adresse Gmail et le mot de passe d’application.`);
+  }
+} else {
+  ligne(false, 'E-mail : SMTP_USER ou SMTP_PASSWORD manquant');
+}
+try {
+  const db = new DatabaseSync(join(env.DATA_DIR ?? '/data', 'site.db'));
+  const { n } = db.prepare('SELECT count(*) AS n FROM messages WHERE envoye = 0').get();
+  ligne(n === 0, `Messages de contact en attente d’envoi : ${n}`);
+} catch {}
+
+// 9. Anti-robot Turnstile
+ligne(Boolean(env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim()), 'Turnstile : clé de site et clé secrète renseignées');
+
+// 10. Statistiques Umami
+const defini = (v) => v && v.trim() && v.trim() !== 'a-definir';
+if (defini(env.UMAMI_USER) && defini(env.UMAMI_PASSWORD) && defini(env.UMAMI_WEBSITE_ID)) {
+  const url = env.UMAMI_URL ?? 'http://umami:3000';
+  try {
+    const r = await fetch(`${url}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: env.UMAMI_USER.trim(), password: env.UMAMI_PASSWORD.trim() }) });
+    const d = await r.json().catch(() => ({}));
+    ligne(Boolean(d.token), d.token ? 'Umami : connexion acceptée' : `Umami : connexion refusée (${r.status}${d.requiresTwoFactor ? ', double authentification active sur ce compte' : ''})`);
+    if (d.token) {
+      const fin = Date.now();
+      const s = await fetch(`${url}/api/websites/${env.UMAMI_WEBSITE_ID.trim()}/stats?startAt=${fin - 30 * 86_400_000}&endAt=${fin}`, { headers: { Authorization: `Bearer ${d.token}` } });
+      const st = await s.json().catch(() => ({}));
+      ligne(s.ok, s.ok ? `Umami : site trouvé, ${st.visitors ?? 0} visiteurs sur 30 jours` : `Umami : site introuvable (${s.status}). Vérifiez site-umami-website-id.`);
+    }
+  } catch (e) {
+    ligne(false, `Umami injoignable (${e.message}). Le conteneur umami-jln tourne-t-il ?`);
+  }
+} else {
+  console.log('• Statistiques : compte Umami pas encore renseigné (normal avant la configuration d’Umami)');
+}
 
 console.log(ok ? '\nTout est en ordre.\n' : '\nCorrigez les lignes ✗ ci-dessus.\n');
 process.exit(ok ? 0 : 1);

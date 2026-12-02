@@ -23,6 +23,7 @@ export const schemaProjet = z.object({
   liens: z.array(z.object({ label: z.string(), url: z.string() })).default([]),
   enAvant: z.boolean().default(false),
   ordre: z.number().default(100),
+  commentaires: z.boolean().default(false), // la page projet de la maquette n'a pas de commentaires : à ouvrir projet par projet
   ...communs,
 });
 
@@ -34,6 +35,7 @@ export const schemaArticle = z.object({
   duree: z.string(),
   domaine,
   lien: z.string().optional(),
+  commentaires: z.boolean().default(true),
   ...communs,
 });
 

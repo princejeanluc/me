@@ -68,6 +68,40 @@ function migrer(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS tags (
       nom  TEXT PRIMARY KEY COLLATE NOCASE
     );
+    CREATE TABLE IF NOT EXISTS messages (
+      id       INTEGER PRIMARY KEY,
+      profil   TEXT NOT NULL,
+      nom      TEXT NOT NULL,
+      email    TEXT NOT NULL,
+      objet    TEXT NOT NULL,
+      message  TEXT NOT NULL,
+      ip       TEXT NOT NULL,
+      envoye   INTEGER NOT NULL DEFAULT 0,
+      essais   INTEGER NOT NULL DEFAULT 0,
+      recu     TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS messages_ip ON messages (ip, recu);
+    CREATE TABLE IF NOT EXISTS commentaires (
+      id       INTEGER PRIMARY KEY,
+      type     TEXT NOT NULL,
+      slug     TEXT NOT NULL,
+      nom      TEXT NOT NULL,
+      email    TEXT NOT NULL,
+      texte    TEXT NOT NULL,
+      statut   TEXT NOT NULL DEFAULT 'attente' CHECK (statut IN ('attente', 'publie', 'rejete')),
+      ip       TEXT NOT NULL,
+      recu     TEXT NOT NULL DEFAULT (datetime('now')),
+      reponse  TEXT,
+      repondu  TEXT
+    );
+    CREATE INDEX IF NOT EXISTS commentaires_page ON commentaires (type, slug, statut);
+    CREATE TABLE IF NOT EXISTS reactions (
+      type    TEXT NOT NULL,
+      slug    TEXT NOT NULL,
+      cle     TEXT NOT NULL,
+      votant  TEXT NOT NULL,
+      PRIMARY KEY (type, slug, cle, votant)
+    );
   `);
 }
 

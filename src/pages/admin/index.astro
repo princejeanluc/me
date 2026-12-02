@@ -1,36 +1,79 @@
 ---
 import Admin from '../../layouts/Admin.astro';
-import { getDb } from '../../lib/db';
+import { PERIODES, statistiques, type Periode } from '../../lib/statistiques';
 
 export const prerender = false;
 
-const TYPES: Record<string, string> = { projet: 'Projet', article: 'Article', modele: 'Modèle', media: 'Média', page: 'Page simple' };
-const d = getDb();
-const compte = (sql: string, ...p: string[]) => (d.prepare(sql).get(...p) as { n: number }).n;
-const publies = (type: string) => compte("SELECT count(*) AS n FROM pages WHERE type = ? AND statut = 'publie'", type);
-const kpis = [
-  ['Projets publiés', publies('projet')],
-  ['Articles publiés', publies('article')],
-  ['Modèles publiés', publies('modele')],
-  ['Brouillons', compte("SELECT count(*) AS n FROM pages WHERE statut = 'brouillon'")],
-] as const;
-const recentes = d.prepare('SELECT type, slug, titre, statut, modifie FROM pages ORDER BY modifie DESC, titre LIMIT 8').all() as { type: string; slug: string; titre: string; statut: string; modifie: string }[];
-const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
+const p = Astro.url.searchParams.get('periode');
+const periode: Periode = p && p in PERIODES ? (p as Periode) : '30';
+const s = await statistiques(periode);
+const sousTitre = periode === '365' ? '12 derniers mois' : `${PERIODES[periode].jours} derniers jours`;
+const note = s.erreur === 'non-configure'
+  ? 'Les statistiques de visite s’afficheront ici dès qu’Umami sera branché (voir docs/services.md).'
+  : `Umami ne répond pas pour le moment (${s.erreur}). Réessayez dans quelques minutes.`;
+const max = (b: { valeur: number }[]) => Math.max(1, ...b.map((x) => x.valeur));
 ---
-<Admin titre="Tableau de bord" sousTitre="Vue d’ensemble du contenu" courant="/admin">
-  <a slot="actions" class="btn sm" href="/admin/editeur">Nouvelle page</a>
-  <div class="kpis">{kpis.map(([label, n]) => <div><small>{label}</small><b>{n}</b></div>)}</div>
+<Admin titre="Tableau de bord" sousTitre={sousTitre} courant="/admin">
+  <Fragment slot="actions">
+    <form method="get" id="per"><select class="chip" name="periode" aria-label="Période">{Object.entries(PERIODES).map(([k, v]) => <option value={k} selected={k === periode}>{v.label}</option>)}</select><noscript><button class="btn ghost sm">Afficher</button></noscript></form>
+    <a class="btn sm" href="/admin/editeur">Nouvelle page</a>
+  </Fragment>
+  <div class="kpis">{s.kpis.map((k) => <div><small>{k.label}</small><b>{k.valeur}</b>{k.evolution && <em class:list={{ dn: k.evolution.baisse }}>{k.evolution.texte}</em>}</div>)}</div>
+  <div class="g2">
+    <div class="panel"><h3>{periode === '365' ? 'Visiteurs par mois' : 'Visiteurs par jour'}</h3>
+      {s.serie ? <div class="fig" id="ch" data-serie={JSON.stringify(s.serie)} data-mois={periode === '365' ? '1' : ''}><svg id="chs" role="img" aria-label="Courbe des visiteurs sur la période"></svg></div> : <p class="note" style="margin:0">{note}</p>}
+    </div>
+    <div class="panel"><h3>Intérêt par domaine</h3>
+      {s.domaines ? <div class="hb">{s.domaines.map((b) => <div class="r"><span>{b.nom}</span><div class="t"><i style={`width:${(b.valeur / max(s.domaines!)) * 100}%`}></i></div><span class="v">{b.texte}</span></div>)}</div> : <p class="note" style="margin:0">Pages vues des projets et articles de chaque domaine.</p>}
+    </div>
+  </div>
   <div class="g2">
     <div class="tw"><table class="tbl">
-      <thead><tr><th>Dernières modifications</th><th>Type</th><th>Statut</th><th>Modifiée</th></tr></thead>
-      <tbody>{recentes.map((p) => (
-        <tr><td><a href={`/admin/editeur?type=${p.type}&slug=${p.slug}`}>{p.titre}</a></td><td>{TYPES[p.type] ?? p.type}</td>
-          <td><span class:list={['st', p.statut === 'publie' ? 'p' : 'b']}>{p.statut === 'publie' ? 'Publié' : 'Brouillon'}</span></td>
-          <td>{fmt.format(new Date(p.modifie.replace(' ', 'T') + 'Z'))}</td></tr>
-      ))}</tbody>
+      <thead><tr><th>Page la plus vue</th><th>Type</th><th class="n">Vues</th><th class="n">Visiteurs</th></tr></thead>
+      <tbody>{s.pages && s.pages.length > 0
+        ? s.pages.map((pg) => <tr><td>{pg.lien ? <a href={pg.lien}>{pg.titre}</a> : pg.titre}</td><td>{pg.type}</td><td class="n">{pg.vues.toLocaleString('fr-FR')}</td><td class="n">{pg.visiteurs.toLocaleString('fr-FR')}</td></tr>)
+        : <tr><td colspan="4">Aucune visite enregistrée sur la période.</td></tr>}</tbody>
     </table></div>
-    <div class="panel"><h3>Statistiques de visite</h3>
-      <p class="note" style="margin:0">Visiteurs, pages vues, lecture moyenne, intérêt par domaine et provenance s’afficheront ici dès qu’Umami sera installé (étape 7).</p>
+    <div class="panel"><h3>Provenance</h3>
+      {s.provenance && s.provenance.length > 0 ? <div class="hb">{s.provenance.map((b) => <div class="r"><span>{b.nom}</span><div class="t"><i style={`width:${(b.valeur / max(s.provenance!)) * 100}%`}></i></div><span class="v">{b.texte}</span></div>)}</div> : <p class="note" style="margin:0">D’où viennent les visiteurs : LinkedIn, recherche, accès direct…</p>}
     </div>
   </div>
 </Admin>
+<script>
+  const per = document.getElementById('per') as HTMLFormElement | null;
+  per?.querySelector('select')?.addEventListener('change', () => per.submit());
+
+  // Courbe des visiteurs, dessinée à la largeur réelle du panneau (même tracé que la maquette).
+  const fig = document.getElementById('ch');
+  const svg = document.getElementById('chs') as SVGSVGElement | null;
+  if (fig && svg) {
+    const serie = JSON.parse(fig.dataset.serie!) as { date: string; n: number }[];
+    const mois = fig.dataset.mois === '1';
+    const fmt = new Intl.DateTimeFormat('fr-FR', mois ? { month: 'short', year: '2-digit' } : { day: 'numeric', month: 'short' });
+    const etiquette = (d: string) => fmt.format(new Date(d.replace(' ', 'T')));
+    const draw = () => {
+      const W = svg.clientWidth, H = svg.clientHeight;
+      if (!W || serie.length === 0) return;
+      const m = { l: 34, r: 12, t: 12, b: 24 };
+      const haut = Math.max(...serie.map((p) => p.n), 1);
+      const brut = haut / 3;
+      const p10 = 10 ** Math.floor(Math.log10(brut));
+      const pas = Math.max(1, [1, 2, 5, 10].map((k) => k * p10).find((v) => v >= brut)!);
+      const mx = Math.ceil((haut * 1.1) / pas) * pas;
+      const graduations = Array.from({ length: mx / pas + 1 }, (_, i) => i * pas);
+      const n = serie.length;
+      const x = (i: number) => m.l + (n === 1 ? (W - m.l - m.r) / 2 : (i * (W - m.l - m.r)) / (n - 1));
+      const y = (v: number) => H - m.b - (v / mx) * (H - m.t - m.b);
+      const pts = serie.map((p, i) => `${x(i).toFixed(1)},${y(p.n).toFixed(1)}`).join(' ');
+      const pic = serie.reduce((a, p, i) => (p.n > serie[a].n ? i : a), 0);
+      const txt = (attrs: string, t: string) => `<text ${attrs} font-size="12" fill="#5b6a80" font-family="Space Grotesk">${t}</text>`;
+      const reperes = [...new Set([0, Math.floor((n - 1) / 2), n - 1])];
+      svg.innerHTML = graduations.map((t) => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="rgba(11,31,58,.12)"/>` + txt(`x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end"`, String(t))).join('')
+        + `<polygon points="${x(0)},${y(0)} ${pts} ${x(n - 1)},${y(0)}" fill="#FCECDE"/><polyline points="${pts}" fill="none" stroke="#0B1F3A" stroke-width="2"/>`
+        + (serie[pic].n > 0 ? `<circle cx="${x(pic)}" cy="${y(serie[pic].n)}" r="4" fill="#CC79CD"/><text x="${x(pic) + (pic > n / 2 ? -8 : 8)}" y="${y(serie[pic].n) - 4}" text-anchor="${pic > n / 2 ? 'end' : 'start'}" font-size="13" fill="#0B1F3A" font-family="Space Grotesk" style="paint-order:stroke;stroke:#fff;stroke-width:4px">Pic : ${serie[pic].n} le ${etiquette(serie[pic].date)}</text>` : '')
+        + reperes.map((i) => txt(`x="${x(i)}" y="${H - 6}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}"`, etiquette(serie[i].date))).join('');
+    };
+    new ResizeObserver(draw).observe(svg);
+    draw();
+  }
+</script>

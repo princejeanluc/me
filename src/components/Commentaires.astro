@@ -1,0 +1,63 @@
+---
+// Sous un article ou un projet : réactions (articles), commentaires publiés et formulaire, comme la maquette.
+import { REACTIONS, commentairesPublies, compterReactions, type Envoi, type TypeCommente } from '../lib/commentaires';
+import { cleTurnstile } from '../lib/contact';
+import { SITE } from '../data/site';
+
+interface Props { type: TypeCommente; slug: string; ip: string; envoi?: Envoi; reactions?: boolean; ouverts?: boolean }
+const { type, slug, ip, envoi, reactions = false, ouverts = true } = Astro.props;
+const liste = commentairesPublies(type, slug);
+const votes = reactions ? compterReactions(type, slug, ip) : undefined;
+const merci = Astro.url.searchParams.get('commentaire') === 'merci';
+const v = envoi && !envoi.ok ? envoi.champs : { nom: '', email: '', texte: '' };
+const site = cleTurnstile();
+const rel = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' });
+const depuis = (iso: string) => {
+  const j = Math.round((Date.parse(iso.replace(' ', 'T') + 'Z') - Date.now()) / 86_400_000);
+  if (j > -1) return 'aujourd’hui';
+  if (j > -30) return rel.format(j, 'day');
+  if (j > -365) return rel.format(Math.round(j / 30), 'month');
+  return rel.format(Math.round(j / 365), 'year');
+};
+---
+{votes && (
+  <div class="react" id="re" data-type={type} data-slug={slug}>
+    {REACTIONS.map(({ cle, label }) => <button type="button" data-cle={cle} aria-pressed={votes[cle].moi ? 'true' : 'false'}>{label} · <span>{votes[cle].n}</span></button>)}
+  </div>
+)}
+{(ouverts || liste.length > 0) && <section class="cmt" id="commentaires"><h3 style="font-size:24px;margin-bottom:8px">Votre point de vue</h3>
+  {liste.length > 0 && <div>{liste.map((c) => (
+    <div class="c"><b>{c.nom}</b><small>{depuis(c.recu)}</small><p>{c.texte}</p>
+      {c.reponse && <div class="rep"><b>{SITE.nom}</b><small>{depuis(c.repondu!)}</small><p>{c.reponse}</p></div>}
+    </div>
+  ))}</div>}
+  {ouverts ? <form class="form" method="post" action={`${Astro.url.pathname}#commentaires`} style="margin-top:20px">
+    {merci && <div class="ok on" role="status"><b style="font-family:var(--sans)">Merci.</b> Votre commentaire sera publié après relecture.</div>}
+    {envoi && !envoi.ok && <p class="err" role="alert">{envoi.erreur}</p>}
+    <div class="row2"><label for="cn">Nom<input id="cn" name="nom" required maxlength="60" autocomplete="name" value={v.nom} /></label><label for="ce">E-mail (non publié)<input id="ce" name="email" type="email" required maxlength="200" autocomplete="email" value={v.email} /></label></div>
+    <label for="ct">Commentaire<textarea id="ct" name="texte" required maxlength="3000">{v.texte}</textarea></label>
+    <div class="piege" aria-hidden="true"><label>Site web (laisser vide)<input name="site_web" tabindex="-1" autocomplete="off" /></label></div>
+    {site && <div class="cf-turnstile" data-sitekey={site} data-language="fr" data-theme="light" data-size="flexible"></div>}
+    <button class="btn" type="submit" style="justify-self:start">Publier</button><p class="note">Les commentaires sont relus avant publication.</p>
+  </form> : <p class="note">Les commentaires sont fermés.</p>}
+  {ouverts && site && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
+</section>}
+<script>
+  const re = document.getElementById('re');
+  re?.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!b || b.disabled) return;
+    b.disabled = true;
+    try {
+      const r = await fetch('/reaction', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: re.dataset.type, slug: re.dataset.slug, cle: b.dataset.cle }) });
+      if (r.ok) {
+        const t = (await r.json()) as Record<string, { n: number; moi: boolean }>;
+        re.querySelectorAll<HTMLButtonElement>('button').forEach((x) => {
+          const v = t[x.dataset.cle!];
+          x.setAttribute('aria-pressed', String(v.moi));
+          x.querySelector('span')!.textContent = String(v.n);
+        });
+      }
+    } finally { b.disabled = false; }
+  });
+</script>

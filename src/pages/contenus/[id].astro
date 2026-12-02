@@ -4,6 +4,9 @@ import { articlesPublies, fmtDate } from '../../lib/contenu';
 import { rendreMarkdown } from '../../lib/markdown';
 import { DOMAINES } from '../../data/domaines';
 import { SITE } from '../../data/site';
+import Commentaires from '../../components/Commentaires.astro';
+import { deposerCommentaire } from '../../lib/commentaires';
+import { ipClient } from '../../lib/auth';
 
 export const prerender = false;
 const tous = articlesPublies().filter((a) => a.data.type === 'Article');
@@ -13,6 +16,14 @@ const autres = tous.filter((x) => x.id !== article.id).slice(0, 2);
 const { html } = rendreMarkdown(article.body);
 const dom = DOMAINES.find((d) => d.nom === article.data.domaine)!;
 const url = new URL(Astro.url.pathname, Astro.site).href;
+const ip = ipClient(Astro.request, Astro.clientAddress);
+const ouverts = article.data.commentaires;
+let envoi;
+if (Astro.request.method === 'POST' && ouverts) {
+  envoi = await deposerCommentaire(await Astro.request.formData(), 'article', article.id, article.data.titre, ip);
+  if (envoi.ok) return Astro.redirect(`/contenus/${article.id}?commentaire=merci#commentaires`, 303);
+  Astro.response.status = 400;
+}
 ---
 <Base titre={article.data.titre} planche="Article" description={article.data.description ?? article.data.chapo}>
   <section class="ph1"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div>
@@ -21,7 +32,9 @@ const url = new URL(Astro.url.pathname, Astro.site).href;
     <p class="note" style="margin-top:16px">{fmtDate.format(article.data.date)} · {article.data.duree} de lecture</p>
   </div></div></section>
   <section class="band" style="padding-top:48px"><div class="wrap art">
-    <div class="prose"><Fragment set:html={html} /></div>
+    <div class="prose"><Fragment set:html={html} />
+      <Commentaires type="article" slug={article.id} ip={ip} envoi={envoi} ouverts={ouverts} reactions />
+    </div>
     <aside>
       <section><h5>Domaine</h5><a class="tag o" href={`/domaines/${dom.slug}`}>{dom.nom}</a></section>
       <section><h5>Partager</h5><a class="voir" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>Sur LinkedIn</a></section>
