@@ -1,0 +1,24 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Filtres from '../../components/Filtres.astro';
+import { DOMAINES } from '../../data/domaines';
+import { projetsPublies } from '../../lib/contenu';
+const projets = await projetsPublies();
+---
+<Base titre="Projets" planche="Projets" description="Les problèmes abordés, le processus de conception et les solutions proposées.">
+  <PageHead titre="Projets réalisés" chapo="Les problèmes abordés, le processus de conception et les solutions proposées. Filtrez par domaine." illustration="/images/iso.webp" ariane={[{ href: '/', label: 'Accueil' }, { label: 'Projets' }]} />
+  <section class="band" style="padding-top:24px"><div class="wrap">
+    <Filtres cible="pl" options={DOMAINES.map((d) => d.nom)} vide="Aucun projet dans ce domaine pour l’instant." />
+    <div class="plist" id="pl">
+      {projets.map((p) => (
+        <a class="pitem" href={`/projets/${p.id}`} data-filtre={p.data.domaines.join(' ')}>
+          <div class="th"><img src={p.data.couverture} alt="" loading="lazy" /></div>
+          <div><h3>{p.data.titre}</h3><p>{p.data.resume}</p>
+            <div>{p.data.domaines.map((d) => <span class="tag">{d}</span>)}<span class="tag" style="border:0;padding-left:0">{p.data.annee}</span></div>
+          </div>
+        </a>
+      ))}
+    </div>
+  </div></section>
+</Base>

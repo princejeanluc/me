@@ -1,0 +1,42 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { projetsPublies } from '../../lib/contenu';
+import { DOMAINES } from '../../data/domaines';
+
+export async function getStaticPaths() {
+  const projets = await projetsPublies();
+  return projets.map((p, i) => ({ params: { id: p.id }, props: { projet: p, suivant: projets[(i + 1) % projets.length] } }));
+}
+const { projet, suivant } = Astro.props;
+const { Content, headings } = await render(projet);
+const sommaire = headings.filter((h) => h.depth === 2);
+const slug = (nom: string) => DOMAINES.find((d) => d.nom === nom)?.slug;
+---
+<Base titre={projet.data.titre} planche={`Projet · ${projet.data.titre}`} description={projet.data.resume}>
+  <PageHead titre={projet.data.titre} chapo={projet.data.resume} ariane={[{ href: '/', label: 'Accueil' }, { href: '/projets', label: 'Projets' }, { label: projet.data.titre }]} />
+  <section class="band" style="padding-top:40px"><div class="wrap">
+    <div class="facts">
+      <div><small>Cadre</small><b>{projet.data.cadre ?? '—'}</b></div>
+      <div><small>Période</small><b>{projet.data.periode ?? projet.data.annee}</b></div>
+      <div><small>Domaines</small><b>{projet.data.domaines.join(' · ')}</b></div>
+      <div><small>Liens</small><b>{projet.data.liens.length ? projet.data.liens.map((l, i) => <>{i > 0 && ' · '}<a href={l.url}>{l.label}</a></>) : 'Sur demande'}</b></div>
+    </div>
+    <div class="shot" style="border:1px solid var(--line2);padding:10px;background:var(--paper);margin-bottom:48px"><img src={projet.data.couverture} alt={`Illustration du projet ${projet.data.titre}`} /></div>
+    <div class="case">
+      <nav class="toc" aria-label="Sommaire">{sommaire.map((h, i) => <a href={`#${h.slug}`} class:list={{ on: i === 0 }}>{h.text}</a>)}</nav>
+      <div class="prose">
+        <Content />
+        <div style="margin-top:28px">{projet.data.domaines.map((d) => <a class="tag o" href={`/domaines/${slug(d)}`}>{d}</a>)}</div>
+      </div>
+    </div>
+    <div class="next"><a href="/projets"><small>Retour</small><b>Tous les projets</b></a>{suivant.id !== projet.id && <a href={`/projets/${suivant.id}`}><small>Projet suivant</small><b>{suivant.data.titre}</b></a>}</div>
+  </div></section>
+</Base>
+<script>
+  const liens = [...document.querySelectorAll<HTMLAnchorElement>('.toc a')];
+  const titres = liens.map((a) => document.getElementById(a.hash.slice(1))).filter(Boolean) as HTMLElement[];
+  const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) liens.forEach((a) => a.classList.toggle('on', a.hash === '#' + e.target.id)); }), { rootMargin: '-140px 0px -60% 0px' });
+  titres.forEach((t) => io.observe(t));
+</script>

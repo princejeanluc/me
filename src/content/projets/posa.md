@@ -25,6 +25,8 @@ Un pipeline de données horaire multi-sources : marché et actualités analysée
 
 Une architecture qui récupère, analyse et synthétise ou donne des prévisions sur le comportement du marché, avec une assistance à la décision. Les modèles retenus tournent dans une application web : tableau de bord, simulation de portefeuilles, stress tests et assistant conversationnel.
 
+<div class="archi"><div class="r"><div class="s">Collecte horaire<br>marchés + actualités</div><div class="a"></div><div class="s">NLP<br>analyse des actualités</div><div class="a"></div><div class="s o">12 modèles<br>comparés</div><div class="a"></div><div class="s k">Assistance<br>à la décision</div></div><small>Schéma simplifié, à remplacer par le schéma d’architecture réel.</small></div>
+
 ## Résultat
 
 > La barrière technique à l’entrée se réduit pour les novices du métier.
