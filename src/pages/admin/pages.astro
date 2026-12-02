@@ -1,0 +1,62 @@
+---
+// Liste de toutes les pages (maquette : écran « Admin · Pages »).
+import Admin from '../../layouts/Admin.astro';
+import { LIBELLES, listerPages } from '../../lib/edition';
+
+export const prerender = false;
+
+const pages = listerPages();
+const publiees = pages.filter((p) => p.statut === 'publie').length;
+const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', timeZone: 'Africa/Douala' });
+const supprime = Astro.url.searchParams.get('supprime');
+const tagsDe = (d: Record<string, any>) => [...(d.domaines ?? []), ...(d.domaine ? [d.domaine] : []), ...(d.tags ?? [])].join(', ');
+---
+<Admin titre="Pages" sousTitre={`${pages.length} pages · ${publiees} publiées`} courant="/admin/pages">
+  <a slot="actions" class="btn sm" href="/admin/editeur">Nouvelle page</a>
+  {supprime && <div class="auto on" role="status"><h3>« {supprime} » a été supprimé.</h3></div>}
+  <div class="filters" style="border:0;padding-top:0" data-filtres-admin>
+    <button type="button" class="chip" aria-pressed="true" data-t="">Toutes</button>
+    {Object.entries(LIBELLES).map(([t, l]) => <button type="button" class="chip" aria-pressed="false" data-t={t}>{l}</button>)}
+    <span class="grow"></span>
+    <input class="chip" style="min-width:200px;font-weight:400" placeholder="Filtrer par titre" aria-label="Filtrer par titre" id="ft" />
+  </div>
+  <div class="tw"><table class="tbl">
+    <thead><tr><th>Titre</th><th>Type</th><th>Statut</th><th>Tags</th><th class="n">Vues</th><th>Modifiée</th><th aria-label="Action"></th></tr></thead>
+    <tbody>{pages.map((p) => {
+      const lien = `/admin/editeur?type=${p.type}&slug=${p.slug}`;
+      return (
+        <tr data-type={p.type} data-titre={p.titre.toLowerCase()}>
+          <td><a href={lien}>{p.titre}</a></td><td>{LIBELLES[p.type]}</td>
+          <td><span class:list={['st', p.statut === 'publie' ? 'p' : 'b']}>{p.statut === 'publie' ? 'Publié' : 'Brouillon'}</span></td>
+          <td>{tagsDe(p.donnees)}</td><td class="n">—</td>
+          <td>{fmt.format(new Date(p.modifie.replace(' ', 'T') + 'Z'))}</td>
+          <td><a href={lien} aria-label={`Modifier ${p.titre}`}>Modifier</a></td>
+        </tr>
+      );
+    })}</tbody>
+  </table></div>
+  <p class="note" id="vide" hidden>Aucune page ne correspond à ce filtre.</p>
+  <p class="note">Les vues s’afficheront avec Umami (étape 7).</p>
+</Admin>
+
+<script>
+  const boutons = document.querySelectorAll<HTMLButtonElement>('[data-filtres-admin] [data-t]');
+  const champ = document.querySelector<HTMLInputElement>('#ft')!;
+  let type = '';
+  function filtrer() {
+    const q = champ.value.trim().toLowerCase();
+    let n = 0;
+    document.querySelectorAll<HTMLTableRowElement>('tbody tr').forEach((tr) => {
+      const ok = (!type || tr.dataset.type === type) && (!q || tr.dataset.titre!.includes(q));
+      tr.hidden = !ok;
+      if (ok) n++;
+    });
+    document.querySelector<HTMLElement>('#vide')!.hidden = n > 0;
+  }
+  boutons.forEach((b) => b.addEventListener('click', () => {
+    type = b.dataset.t!;
+    boutons.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    filtrer();
+  }));
+  champ.addEventListener('input', filtrer);
+</script>
