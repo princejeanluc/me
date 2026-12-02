@@ -1,0 +1,22 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { modeles, projetsPublies } from '../lib/contenu';
+const liste = await modeles();
+const projets = await projetsPublies();
+const lien = (titre: string) => projets.find((p) => p.data.titre === titre);
+---
+<Base titre="Modèles" planche="Modèles" description="Les modèles développés : utilité, problématique et type de besoin couvert.">
+  <PageHead titre="Modèles développés" chapo="Pour chaque modèle : à quoi il sert, la problématique d’origine et le type de besoin couvert." illustration="/images/reseau.webp" ariane={[{ href: '/', label: 'Accueil' }, { label: 'Modèles' }]} />
+  <section class="band" style="padding-top:32px"><div class="wrap"><div style="overflow-x:auto">
+    <table class="mtab">
+      <thead><tr><th>Modèle</th><th>Utilité</th><th>Type de besoin</th><th>Domaine</th><th>Projet</th></tr></thead>
+      <tbody>
+        {liste.map((m) => { const p = lien(m.data.projet); return (
+          <tr><td><b>{m.data.titre}</b></td><td>{m.data.utilite}</td><td>{m.data.besoin}</td><td><span class="tag o">{m.data.domaine}</span></td>
+          <td>{p ? <a href={`/projets/${p.id}`}>{m.data.projet}</a> : m.data.projet}</td></tr>
+        ); })}
+      </tbody>
+    </table>
+  </div></div></section>
+</Base>

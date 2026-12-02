@@ -1,0 +1,21 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+---
+<Base titre="Démarche" planche="Démarche" description="Comment je réfléchis : comprendre la douleur, planifier et prioriser, exécuter.">
+  <PageHead titre="Comment je réfléchis" chapo="Une méthode en trois temps, appliquée à chaque projet, du besoin flou au système qui tourne." illustration="/images/constellation.webp" ariane={[{ href: '/', label: 'Accueil' }, { label: 'Démarche' }]} />
+  <section class="band cream"><div class="wrap"><div class="steps">
+    <div class="step"><div class="n">1</div><h3>Comprendre la douleur</h3><p>D’où vient la friction ? À ce stade je ne m’intéresse pas seulement à ce que les gens disent mais à ce qu’ils ressentent, ce qui évite de concevoir une solution qui ne leur est pas adaptée. Ensuite j’identifie les contraintes : budgétaires, souverainistes et bien d’autres. Cela réduit le champ des possibles et cadre les activités à suivre.</p></div>
+    <div class="step"><div class="n">2</div><h3>Planifier et prioriser</h3><p>J’élabore une liste d’objectifs supportée par un plan d’action en fonction de l’existant et des contraintes. Le but n’est pas de tout avoir d’un coup, ce qui coûte du temps et est dangereux en cas de changement de cap : je priorise les activités selon leur importance et leurs dépendances.</p></div>
+    <div class="step"><div class="n">3</div><h3>Exécuter</h3><p>L’exécution proprement dite. Ici rien n’est toujours comme on le veut, alors je me prépare à des scénarios improbables. Comme le dit la loi de Murphy, ce qui est susceptible d’arriver arrivera.</p></div>
+  </div></div></section>
+  <section class="band"><div class="wrap">
+    <div class="sh"><h2>La démarche appliquée</h2></div>
+    <div class="tw" style="border:0"><table class="mtab"><thead><tr><th>Étape</th><th>Dans Posa</th><th>Livrable</th></tr></thead><tbody>
+      <tr><td><b>Comprendre</b></td><td>Les novices ont peur de perdre, pas besoin de plus de graphiques.</td><td>Carte des douleurs, contraintes</td></tr>
+      <tr><td><b>Prioriser</b></td><td>Lire le marché avant de le prévoir.</td><td>Backlog priorisé</td></tr>
+      <tr><td><b>Exécuter</b></td><td>Prévoir la panne des sources de données dès le départ.</td><td>Application et scénarios de repli</td></tr>
+    </tbody></table></div>
+    <p style="margin-top:28px"><a class="btn" href="/projets/posa">Voir l’étude de cas Posa</a></p>
+  </div></section>
+</Base>
