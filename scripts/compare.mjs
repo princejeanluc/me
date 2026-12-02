@@ -27,6 +27,9 @@ const ECRANS = {
   introuvable: '/cette-page-n-existe-pas',
   'admin-connexion': '/admin/connexion',
   'admin-tableau': '/admin',
+  'admin-pages': '/admin/pages',
+  'admin-editeur': '/admin/editeur?type=projet&slug=kulu',
+  'admin-taxonomie': '/admin/taxonomie',
 };
 const LARGEURS = [390, 1440];
 const SEUIL = Number(process.env.SEUIL ?? 4);
@@ -58,7 +61,7 @@ let echecs = 0;
 
 async function capture(page, url, cible, estMaquette) {
   // Écrans privés : se connecter d'abord avec le compte de test (ou COMPARE_EMAIL / COMPARE_MDP).
-  if (!estMaquette && new URL(url).pathname.startsWith('/admin') && !url.endsWith('/admin/connexion')) {
+  if (!estMaquette && new URL(url).pathname.startsWith('/admin') && !new URL(url).pathname.endsWith('/admin/connexion')) {
     await page.goto(new URL('/admin/connexion', url).href);
     await page.fill('input[name=email]', process.env.COMPARE_EMAIL ?? EMAIL_TEST);
     await page.fill('input[name=motdepasse]', MDP_TEST);
