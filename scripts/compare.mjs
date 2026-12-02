@@ -13,6 +13,16 @@ import { pathToFileURL } from 'node:url';
 // écran de la maquette (#hash) → chemin du site. Ajouter une ligne à chaque écran intégré.
 const ECRANS = {
   accueil: '/',
+  projets: '/projets',
+  'projet-posa': '/projets/posa',
+  modeles: '/modeles',
+  contenus: '/contenus',
+  demarche: '/demarche',
+  apropos: '/a-propos',
+  'domaine-datascience': '/domaines/datascience',
+  contact: '/contact',
+  recherche: '/recherche',
+  introuvable: '/cette-page-n-existe-pas',
 };
 const LARGEURS = [390, 1440];
 const SEUIL = Number(process.env.SEUIL ?? 4);
