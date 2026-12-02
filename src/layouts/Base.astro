@@ -12,8 +12,9 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { SITE } from '../data/site';
 
-interface Props { titre?: string; description?: string; planche: string }
-const { titre, description = `${SITE.nom}, ${SITE.titre}. ${SITE.accroche}.`, planche } = Astro.props;
+// `prive` : page de l'espace privé (sans en-tête ni cartouche du site, non indexée).
+interface Props { titre?: string; description?: string; planche: string; prive?: boolean }
+const { titre, description = `${SITE.nom}, ${SITE.titre}. ${SITE.accroche}.`, planche, prive = false } = Astro.props;
 const chemin = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.titre}`;
 ---
@@ -28,13 +29,18 @@ const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.tit
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content={new URL('/images/portrait.webp', Astro.site)} />
+    {prive && <meta name="robots" content="noindex, nofollow" />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <div class="frame">
-      <Header />
-      <main><slot /></main>
-      <Footer planche={planche} />
+      {prive ? <slot /> : (
+        <>
+          <Header />
+          <main><slot /></main>
+          <Footer planche={planche} />
+        </>
+      )}
     </div>
   </body>
 </html>
