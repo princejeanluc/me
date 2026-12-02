@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Prépare les identifiants de l'espace privé, à coller dans le .env du VPS.
+// Prépare les identifiants de l'espace privé, à ranger dans les credentials Jenkins (docs/espace-prive.md).
 //   node scripts/admin-init.mjs            (demande l'e-mail et le mot de passe)
 // Rien n'est écrit sur le disque : le script affiche seulement les lignes à copier.
 import { randomBytes, scrypt as scryptCb } from 'node:crypto';
@@ -36,7 +36,9 @@ const totp = base32(randomBytes(20));
 const uri = `otpauth://totp/${encodeURIComponent('princejeanluc.work:' + email)}?secret=${totp}&issuer=princejeanluc.work`;
 
 console.log(`
-Lignes à ajouter dans /opt/site-jln/.env :
+Valeurs à ranger dans Jenkins (credentials « Secret text ») :
+  ADMIN_EMAIL → site-admin-email, ADMIN_PASSWORD_HASH → site-admin-password-hash,
+  ADMIN_TOTP_SECRET → site-admin-totp-secret
 
 ADMIN_EMAIL=${email}
 ADMIN_PASSWORD_HASH=${empreinte}

@@ -31,7 +31,7 @@ Data science au centre ; domaines autour : Dev, DevOps, UX, Actuariat, Graphisme
 - Reprendre le style des labels du conteneur tldraw existant (entrypoint, certresolver, réseau).
 - Jenkins (déjà en conteneur sur le VPS) : webhook GitHub sur `main` → `npm ci` → `npm run build` → tests → build de l'image Docker → redémarrage du conteneur `site`.
 - Jenkins n'est pas exposé publiquement : derrière Cloudflare Access.
-- Secrets (jeton Keystatic/GitHub, SMTP, etc.) dans les credentials Jenkins et un `.env` sur le VPS, jamais dans le dépôt.
+- Secrets (SMTP, clés S3, compte admin, etc.) uniquement dans les credentials Jenkins (« Secret text »), injectés au déploiement ; jamais dans le dépôt ni dans un fichier sur le VPS.
 
 ## Fidélité à la maquette (obligatoire)
 - Tokens : `src/styles/tokens.css`, extraits de `design/maquette/styles.css`. Aucune valeur de couleur, police ou espacement en dur ailleurs.
