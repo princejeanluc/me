@@ -38,7 +38,7 @@ function valider(c: Champs): string | undefined {
 }
 
 // Vérification Cloudflare Turnstile côté serveur. Sans clé secrète (poste local), la vérification est sautée.
-async function verifierTurnstile(jeton: string, ip: string): Promise<boolean> {
+export async function verifierTurnstile(jeton: string, ip: string): Promise<boolean> {
   const secret = env('TURNSTILE_SECRET_KEY');
   if (!secret) return process.env.NODE_ENV !== 'production' || !env('TURNSTILE_SITE_KEY');
   if (!jeton) return false;

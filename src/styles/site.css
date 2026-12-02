@@ -251,11 +251,12 @@ h1,h2,h3,h4{font-family:var(--sans);font-weight:500;letter-spacing:-.02em;line-h
 .react{display:flex;gap:8px;flex-wrap:wrap;margin:32px 0}
 .react button{min-height:44px;padding:0 16px;border:1px solid var(--line2);background:#fff;border-radius:2px;font:500 15px var(--sans);color:var(--navy);cursor:pointer}
 .react button[aria-pressed=true]{border-color:var(--orchid);background:#fbf1fb}
-.cmt{border-top:1px solid var(--navy);padding-top:24px;margin-top:40px}
+.cmt{border-top:1px solid var(--navy);padding-top:24px;margin-top:40px;scroll-margin-top:96px}
 .cmt .c{padding:16px 0;border-bottom:1px solid var(--line)}
 .cmt .c b{font:500 15px var(--sans);color:var(--navy)}
 .cmt .c small{color:#6b6760;font-size:14px;margin-left:8px}
 .cmt .c p{margin:6px 0 0}
+.cmt .rep{margin:12px 0 0 20px;padding-left:16px;border-left:1px solid var(--orchid)}
 .form{display:grid;gap:16px;max-width:620px}
 .form label{display:grid;gap:6px;font:500 14px var(--sans);color:var(--navy)}
 .form input,.form textarea,.form select{border:1px solid var(--line2);border-radius:2px;padding:12px;font:16px var(--serif);background:#fff;min-height:46px;width:100%}
