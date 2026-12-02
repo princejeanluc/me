@@ -1,12 +1,27 @@
 # Site princejeanluc.work, exposé par le Traefik existant (réseau "web", entrypoint "websecure", certresolver "le").
+# Secrets : fichier .env fourni par Jenkins (credential « site-jln-env »), ou à la main :
+#   SITE_ENV_FILE=/opt/site-jln/.env docker compose -p site-jln up -d
+# Données persistantes sur l'hôte, hors du dépôt :
+#   /opt/site-jln/data     base SQLite + sauvegardes quotidiennes
+#   /opt/site-jln/garage   fichiers (images, PDF, CV privés)
 services:
   site:
     build: .
     image: site-jln:latest
     container_name: site-jln
     restart: unless-stopped
+    env_file:
+      - path: ${SITE_ENV_FILE:-.env}
+    environment:
+      DATA_DIR: /data
+      S3_ENDPOINT: http://garage:3900
+    volumes:
+      - /opt/site-jln/data:/data
+    depends_on:
+      - garage
     networks:
       - web
+      - interne
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=web"
@@ -20,6 +35,22 @@ services:
       - "traefik.http.middlewares.site-www.redirectregex.permanent=true"
       - "traefik.http.services.site.loadbalancer.server.port=4321"
 
+  # Stockage de fichiers S3, joignable seulement par le site : aucun label Traefik, aucun port publié.
+  garage:
+    build: ./garage
+    image: garage-jln:latest
+    container_name: garage-jln
+    restart: unless-stopped
+    env_file:
+      - path: ${SITE_ENV_FILE:-.env}
+    volumes:
+      - /opt/site-jln/garage/meta:/var/lib/garage/meta
+      - /opt/site-jln/garage/data:/var/lib/garage/data
+    networks:
+      - interne
+
 networks:
   web:
     external: true
+  interne:
+    internal: true
