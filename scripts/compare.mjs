@@ -30,6 +30,7 @@ const ECRANS = {
   'admin-pages': '/admin/pages',
   'admin-editeur': '/admin/editeur?type=projet&slug=kulu',
   'admin-taxonomie': '/admin/taxonomie',
+  'admin-cv': '/admin/cv',
 };
 const LARGEURS = [390, 1440];
 const SEUIL = Number(process.env.SEUIL ?? 4);
