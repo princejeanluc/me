@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import { DOMAINES } from '../../data/domaines';
+import { projetsPublies, articlesPublies, modeles } from '../../lib/contenu';
+
+export function getStaticPaths() {
+  return DOMAINES.map((d) => ({ params: { slug: d.slug }, props: { domaine: d } }));
+}
+const { domaine } = Astro.props;
+const projets = (await projetsPublies()).filter((p) => p.data.domaines.includes(domaine.nom));
+const articles = (await articlesPublies()).filter((a) => a.data.domaine === domaine.nom);
+const mods = (await modeles()).filter((m) => m.data.domaine === domaine.nom);
+---
+<Base titre={domaine.nom} planche={`Domaine · ${domaine.nom}`} description={domaine.texte}>
+  <PageHead titre={domaine.nom} chapo={domaine.texte} ariane={[{ href: '/', label: 'Accueil' }, { label: 'Domaines' }, { label: domaine.nom }]} />
+  <section class="band" style="padding-top:40px"><div class="wrap">
+    <nav class="filters" aria-label="Domaines">{DOMAINES.map((d) => <a class="chip" style="display:inline-grid;place-items:center;text-decoration:none" aria-current={d.slug === domaine.slug ? 'page' : undefined} href={`/domaines/${d.slug}`}>{d.nom}</a>)}</nav>
+    <div class="two" style="margin-top:32px">
+      <div><h3 style="font-size:24px;margin-bottom:14px">Projets</h3>
+        {projets.length ? (
+          <div class="plist" style="grid-template-columns:1fr">{projets.map((p) => <a class="pitem" style="border-right:0" href={`/projets/${p.id}`}><div class="th"><img src={p.data.couverture} alt="" loading="lazy" /></div><div><h3>{p.data.titre}</h3><p>{p.data.resume}</p></div></a>)}</div>
+        ) : <p>Pas encore de projet publié dans ce domaine.</p>}
+      </div>
+      <div><h3 style="font-size:24px;margin-bottom:14px">Articles et modèles</h3>
+        {articles.length + mods.length ? (
+          <ul class="list">
+            {articles.map((a) => <li><a href={`/contenus/${a.id}`} style="grid-template-columns:minmax(0,1fr) auto"><h4>{a.data.titre}</h4><span class="m">{a.data.type}</span></a></li>)}
+            {mods.map((m) => <li><a href="/modeles" style="grid-template-columns:minmax(0,1fr) auto"><h4>{m.data.titre}</h4><span class="m">Modèle</span></a></li>)}
+          </ul>
+        ) : <p>Rien de publié pour l’instant dans ce domaine.</p>}
+      </div>
+    </div>
+  </div></section>
+</Base>
