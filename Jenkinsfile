@@ -5,7 +5,7 @@ pipeline {
   triggers { githubPush() }
   stages {
     stage('Construire l’image') {
-      steps { sh 'docker compose -p site-jln build' }
+      steps { sh 'docker compose -p site-jln build --pull' }
     }
     stage('Déployer') {
       steps { sh 'docker compose -p site-jln up -d --remove-orphans' }

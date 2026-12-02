@@ -1,5 +1,5 @@
 # --- build ---
-FROM node:22-alpine AS build
+FROM node:22.23.5-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -8,7 +8,7 @@ ENV ASTRO_TELEMETRY_DISABLED=1
 RUN npm run build && npm prune --omit=dev
 
 # --- exécution ---
-FROM node:22-alpine
+FROM node:22.23.5-alpine
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4321
 COPY --from=build /app/dist ./dist
