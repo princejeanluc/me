@@ -5,4 +5,4 @@ compare
 design
 .git
 .env
-data
+/data

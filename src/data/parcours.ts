@@ -16,5 +16,3 @@ export const COMPETENCES = [
   ['Data science', 'Machine learning (segmentation, prévision), statistiques, NLP'],
   ['Langues', 'Français courant (C1), anglais intermédiaire (B1)'],
 ];
-// CV général : déposer le PDF dans public/cv/ et renseigner le chemin. Vide = bouton masqué.
-export const CV_GENERAL: string | null = null;

@@ -1,0 +1,151 @@
+---
+// CV général et CV par offre (maquette : écran « Admin · CV »).
+import Admin from '../../layouts/Admin.astro';
+import {
+  changerActif, creerCvOffre, cvGeneral, deposerCvGeneral, etatCv, listerCvOffres, lireCvOffre, prolonger,
+  retirerCvGeneral, supprimerCvOffre, verifierPdf,
+} from '../../lib/cv';
+import { projetsPublies } from '../../lib/contenu';
+
+export const prerender = false;
+
+let erreurs: string[] = [];
+let saisie: Record<string, string> = {};
+let projetsSaisis: string[] = [];
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const action = String(f.get('action') ?? '');
+  const code = String(f.get('code') ?? '');
+  try {
+    if (action === 'cv-general') {
+      const pdf = await verifierPdf(f.get('fichier'));
+      if (!pdf.ok) erreurs.push(pdf.erreur);
+      else { await deposerCvGeneral(pdf.contenu); return Astro.redirect('/admin/cv?ok=general', 303); }
+    } else if (action === 'retirer-general') {
+      await retirerCvGeneral();
+      return Astro.redirect('/admin/cv', 303);
+    } else if (action === 'creer') {
+      saisie = Object.fromEntries(['entreprise', 'poste', 'expire', 'pitch'].map((k) => [k, String(f.get(k) ?? '').trim()]));
+      projetsSaisis = f.getAll('projets').map(String);
+      if (!saisie.entreprise) erreurs.push('Entreprise : à renseigner.');
+      if (!saisie.poste) erreurs.push('Intitulé du poste : à renseigner.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(saisie.expire) || saisie.expire < new Date().toISOString().slice(0, 10)) erreurs.push('Expire le : choisissez une date à venir.');
+      const pdf = await verifierPdf(f.get('fichier'));
+      if (!pdf.ok) erreurs.push(`Fichier : ${pdf.erreur}`);
+      if (!erreurs.length && pdf.ok) {
+        const nouveau = await creerCvOffre({ entreprise: saisie.entreprise, poste: saisie.poste, pitch: saisie.pitch, projets: projetsSaisis, expire: saisie.expire, contenu: pdf.contenu });
+        return Astro.redirect(`/admin/cv?cree=${nouveau}`, 303);
+      }
+    } else if (lireCvOffre(code)) {
+      if (action === 'desactiver') changerActif(code, false);
+      if (action === 'reactiver') changerActif(code, true);
+      if (action === 'prolonger') prolonger(code, 30);
+      if (action === 'supprimer') await supprimerCvOffre(code);
+      return Astro.redirect('/admin/cv', 303);
+    }
+  } catch (e) {
+    console.error('[cv]', e);
+    erreurs.push('Le stockage n’a pas répondu. Réessayez dans un instant.');
+  }
+  if (erreurs.length) Astro.response.status = 422;
+}
+
+const general = cvGeneral();
+const offres = listerCvOffres();
+const projets = projetsPublies();
+const q = Astro.url.searchParams;
+const cree = q.get('cree') ? lireCvOffre(q.get('cree')!) : null;
+const origine = Astro.site!.origin;
+const fmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const fmtJour = (iso: string) => fmt.format(new Date(`${iso}T12:00:00Z`));
+const fmtUtc = (s: string) => fmt.format(new Date(s.replace(' ', 'T') + (s.includes('T') ? '' : 'Z')));
+const ETATS = { actif: ['Actif', 'p'], expire: ['Expiré', 'b'], desactive: ['Désactivé', 'b'] } as const;
+const dansTroisMois = new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10);
+const formOuvert = erreurs.length > 0 && q.get('ok') === null && Object.keys(saisie).length > 0;
+---
+<Admin titre="CV" sousTitre="Un CV général public, et autant de CV par offre que nécessaire" courant="/admin/cv">
+  <button slot="actions" class="btn sm" id="cvadd" type="button" aria-expanded={formOuvert ? "true" : "false"} aria-controls="cvform">Déposer un CV pour une offre</button>
+
+  {erreurs.length > 0 && <div class="auto on err" role="alert"><h3>Rien n’a été enregistré :</h3><ul>{erreurs.map((e) => <li>{e}</li>)}</ul></div>}
+  {q.get('ok') === 'general' && <div class="auto on" role="status"><h3>CV général en ligne.</h3><p style="margin:0">Le bouton « Télécharger » de la page <a href="/a-propos">À propos</a> propose désormais ce PDF.</p></div>}
+  {cree && (
+    <div class="auto on" role="status"><h3>Lien privé créé pour {cree.entreprise}</h3>
+      <p style="margin:0 0 10px">Envoyez ce lien au recruteur. Il reste valable jusqu’au {fmtJour(cree.expire)}.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><code style="font-size:15px;background:#fff;border:1px solid var(--line2);padding:10px 12px">{origine}/cv/{cree.code}</code><button type="button" class="btn sm" data-copier={`${origine}/cv/${cree.code}`}>Copier le lien</button><a class="btn ghost sm" href={`/cv/${cree.code}`} target="_blank" rel="noopener">Ouvrir</a></div>
+    </div>
+  )}
+
+  <div class="g2">
+    <div class="panel"><h3>CV général</h3>
+      <form method="post" enctype="multipart/form-data" class="drop">
+        {general
+          ? <><b>CV général en ligne depuis le {fmt.format(new Date(general.depose))}</b><span>Il est proposé au téléchargement sur la page À propos. Déposez un autre PDF pour le remplacer.</span></>
+          : <><b>Aucun CV général pour l’instant</b><span>Déposez un PDF : il remplacera automatiquement le bouton « Télécharger » de la page À propos.</span></>}
+        <input type="hidden" name="action" value="cv-general" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <label class="btn ghost sm" style="cursor:pointer">{general ? 'Remplacer le PDF' : 'Choisir un PDF'}<input type="file" name="fichier" accept="application/pdf" hidden data-envoi-auto /></label>
+          {general && <a class="btn ghost sm" href="/cv.pdf" target="_blank" rel="noopener">Voir</a>}
+        </div>
+      </form>
+      {general && <form method="post" style="margin-top:10px"><button class="btn ghost sm" name="action" value="retirer-general">Retirer le CV général</button></form>}
+    </div>
+    <div class="panel"><h3>Comment ça marche</h3><ol style="margin:0;padding-left:20px;font:15px/1.5 var(--sans)"><li>Vous déposez le PDF adapté à l’offre.</li><li>Le site crée une page privée, non référencée, avec une adresse difficile à deviner.</li><li>Vous envoyez ce lien au recruteur.</li><li>Vous voyez s’il a été ouvert, et le lien expire à la date choisie.</li></ol></div>
+  </div>
+
+  <form class="panel form" id="cvform" method="post" enctype="multipart/form-data" style="max-width:none;margin-bottom:20px" hidden={!formOuvert}>
+    <h3>Nouveau CV pour une offre</h3>
+    <div class="row2"><label for="cve">Entreprise<input id="cve" name="entreprise" value={saisie.entreprise ?? ''} required /></label><label for="cvp">Intitulé du poste<input id="cvp" name="poste" value={saisie.poste ?? ''} required /></label></div>
+    <div class="row2"><label for="cvx">Expire le<input id="cvx" name="expire" type="date" value={saisie.expire ?? dansTroisMois} required /></label><label for="cvf">Fichier PDF<input id="cvf" name="fichier" type="file" accept="application/pdf" required /></label></div>
+    <label for="cvt">En 20 secondes (facultatif)<textarea id="cvt" name="pitch" style="min-height:80px" placeholder="Ce que vous apportez à ce poste, en deux phrases.">{saisie.pitch ?? ''}</textarea></label>
+    {projets.length > 0 && (
+      <fieldset style="border:0;padding:0;margin:0;display:grid;gap:4px"><legend style="font:500 14px var(--sans);color:var(--navy);margin-bottom:6px">Projets liés à cette offre (facultatif)</legend>
+        {projets.map((p) => <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px;font-weight:400"><input type="checkbox" name="projets" value={p.id} checked={projetsSaisis.includes(p.id)} style="width:auto;min-height:0" /> {p.data.titre}</label>)}
+      </fieldset>
+    )}
+    <button class="btn" type="submit" name="action" value="creer" style="justify-self:start">Créer le lien privé</button>
+  </form>
+
+  <div class="tw"><table class="tbl" id="cvt-liste">
+    <thead><tr><th>Entreprise</th><th>Poste</th><th>Lien privé</th><th class="n">Ouvertures</th><th>Expire</th><th>Statut</th><th aria-label="Actions"></th></tr></thead>
+    <tbody>
+      {offres.length === 0 && <tr><td colspan="7" class="note">Aucun CV par offre pour l’instant.</td></tr>}
+      {offres.map((cv) => {
+        const etat = etatCv(cv);
+        return (
+          <tr>
+            <td><a href={`/cv/${cv.code}`} target="_blank" rel="noopener">{cv.entreprise}</a></td>
+            <td>{cv.poste}</td>
+            <td><code>/cv/{cv.code}</code> <button type="button" class="chip" style="min-height:36px;padding:0 10px" data-copier={`${origine}/cv/${cv.code}`} aria-label={`Copier le lien pour ${cv.entreprise}`}>Copier</button></td>
+            <td class="n" title={cv.derniere_ouverture ? `Dernière ouverture : ${fmtUtc(cv.derniere_ouverture)}` : 'Jamais ouvert'}>{cv.ouvertures}{cv.telechargements > 0 && <small> · {cv.telechargements} PDF</small>}</td>
+            <td>{fmtJour(cv.expire)}</td>
+            <td><span class:list={['st', ETATS[etat][1]]}>{ETATS[etat][0]}</span></td>
+            <td><form method="post" style="display:flex;gap:6px;flex-wrap:wrap"><input type="hidden" name="code" value={cv.code} />
+              {cv.actif ? <button class="chip" name="action" value="desactiver">Désactiver</button> : <button class="chip" name="action" value="reactiver">Réactiver</button>}
+              <button class="chip" name="action" value="prolonger">+30 jours</button>
+              <details><summary class="chip" style="display:inline-flex;align-items:center;list-style:none">Supprimer</summary><button class="chip" name="action" value="supprimer" style="margin-top:6px;border-color:var(--orchid-ink);color:var(--orchid-ink)">Confirmer la suppression</button></details>
+            </form></td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table></div>
+  <p class="note">Les ouvertures ne comptent pas les aperçus automatiques des messageries et réseaux sociaux. « PDF » : nombre de téléchargements.</p>
+</Admin>
+
+<script>
+  const bouton = document.querySelector<HTMLButtonElement>('#cvadd')!;
+  const form = document.querySelector<HTMLFormElement>('#cvform')!;
+  bouton.addEventListener('click', () => {
+    form.hidden = !form.hidden;
+    bouton.setAttribute('aria-expanded', String(!form.hidden));
+    if (!form.hidden) form.querySelector('input')?.focus();
+  });
+  document.querySelectorAll<HTMLInputElement>('[data-envoi-auto]').forEach((i) => i.addEventListener('change', () => i.form?.submit()));
+  document.querySelectorAll<HTMLButtonElement>('[data-copier]').forEach((b) => b.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(b.dataset.copier!);
+    const t = b.textContent;
+    b.textContent = 'Copié';
+    setTimeout(() => (b.textContent = t), 1500);
+  }));
+</script>

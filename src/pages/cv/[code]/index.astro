@@ -1,0 +1,62 @@
+---
+// Page privée d'un CV par offre (maquette : écran « CV pour une offre »). Non référencée.
+import Base from '../../../layouts/Base.astro';
+import { estRobot, etatCv, lireCvOffre, noterOuverture } from '../../../lib/cv';
+import { projetsPublies } from '../../../lib/contenu';
+
+export const prerender = false;
+
+const cv = lireCvOffre(Astro.params.code ?? '');
+if (!cv) return new Response(null, { status: 404 });
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+
+const actif = etatCv(cv) === 'actif';
+if (!actif) Astro.response.status = 410;
+else if (Astro.request.method === 'GET' && !estRobot(Astro.request.headers.get('user-agent'))) noterOuverture(cv.code);
+
+const fmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+const expire = fmt.format(new Date(`${cv.expire}T12:00:00Z`));
+const projets = projetsPublies().filter((p) => cv.projets.includes(p.id));
+const pdf = `/cv/${cv.code}/pdf`;
+---
+<Base titre={actif ? `CV pour ${cv.entreprise}` : 'Lien expiré'} planche="CV pour une offre" noindex>
+  {actif ? (
+    <>
+      <section class="ph1"><div class="wrap" style="grid-template-columns:minmax(0,1fr) auto">
+        <div>
+          <div class="crumb">Lien privé · non référencé · valable jusqu’au {expire}</div>
+          <h1>CV préparé pour {cv.entreprise}</h1>
+          <p>{cv.poste}</p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href={pdf} download>Télécharger le PDF</a><a class="btn ghost" href="/contact">Me contacter</a></div>
+      </div></section>
+      <section class="band" style="padding-top:40px;background:var(--paper)"><div class="wrap cvpage">
+        <figure class="cvdoc">
+          <object data={`${pdf}?vue=1#toolbar=0&navpanes=0&view=FitH`} type="application/pdf" title={`CV préparé pour ${cv.entreprise}`} style="display:block;width:100%;aspect-ratio:1/1.414;border:0">
+            <p style="padding:24px;margin:0">L’aperçu du PDF n’est pas disponible sur cet appareil. <a href={pdf} download>Télécharger le CV</a>.</p>
+          </object>
+        </figure>
+        <aside>
+          {cv.pitch && <div class="panel" style="border-color:var(--navy)"><h3>En 20 secondes</h3><p style="margin:0">{cv.pitch}</p></div>}
+          {projets.length > 0 && (
+            <div class="panel"><h3>Projets liés à cette offre</h3>
+              {projets.map((p) => <p style="margin:0 0 10px"><a href={`/projets/${p.id}`} style="font:500 16px var(--sans);color:var(--navy)">{p.data.titre}</a><br /><span style="font-size:16px">{p.data.resume}</span></p>)}
+            </div>
+          )}
+          <div class="panel"><h3>Voir aussi</h3><a class="voir" href="/demarche">Comment je réfléchis</a><br /><a class="voir" href="/">Le site complet</a></div>
+        </aside>
+      </div></section>
+    </>
+  ) : (
+    <section class="ph1"><div class="wrap" style="grid-template-columns:minmax(0,1fr)">
+      <div>
+        <div class="crumb">Lien privé</div>
+        <h1>Ce lien n’est plus actif</h1>
+        <p>Le CV préparé pour cette offre n’est plus disponible. Écrivez-moi : je vous enverrai une version à jour.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:24px"><a class="btn" href="/contact?objet=cv">Me contacter</a><a class="btn ghost" href="/a-propos">Ma synthèse</a></div>
+      </div>
+    </div></section>
+  )}
+</Base>

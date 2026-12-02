@@ -47,6 +47,24 @@ function migrer(d: DatabaseSync) {
       ts  INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS tentatives_ip ON tentatives (ip, ts);
+    CREATE TABLE IF NOT EXISTS reglages (
+      cle     TEXT PRIMARY KEY,
+      valeur  TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS cv_offres (
+      code                TEXT PRIMARY KEY,
+      entreprise          TEXT NOT NULL,
+      poste               TEXT NOT NULL,
+      pitch               TEXT NOT NULL DEFAULT '',
+      projets             TEXT NOT NULL DEFAULT '[]',
+      cle_pdf             TEXT NOT NULL,
+      expire              TEXT NOT NULL,
+      actif               INTEGER NOT NULL DEFAULT 1,
+      ouvertures          INTEGER NOT NULL DEFAULT 0,
+      telechargements     INTEGER NOT NULL DEFAULT 0,
+      derniere_ouverture  TEXT,
+      cree                TEXT NOT NULL DEFAULT (datetime('now'))
+    );
     CREATE TABLE IF NOT EXISTS tags (
       nom  TEXT PRIMARY KEY COLLATE NOCASE
     );

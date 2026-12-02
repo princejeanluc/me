@@ -5,7 +5,6 @@ import Admin from '../../layouts/Admin.astro';
 export const prerender = false;
 
 const ECRANS: Record<string, { titre: string; sousTitre: string; texte: string }> = {
-  cv: { titre: 'CV', sousTitre: 'Un CV général public, et autant de CV par offre que nécessaire', texte: 'Le dépôt du CV général et des CV par offre, avec leurs liens privés, arrive à l’étape 6.' },
   commentaires: { titre: 'Commentaires', sousTitre: 'Modération', texte: 'La modération des commentaires arrive à l’étape 7, avec Remark42.' },
 };
 const ecran = ECRANS[Astro.params.section ?? ''];
