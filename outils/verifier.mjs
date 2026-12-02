@@ -2,6 +2,7 @@
 // Vérifie la configuration de l'espace privé, point par point, sans afficher aucun secret.
 // Sur le VPS :   docker exec -it site-jln node outils/verifier.mjs
 //                docker exec -it site-jln node outils/verifier.mjs --debloquer   (efface les tentatives échouées)
+//                docker exec -it site-jln node outils/verifier.mjs --email       (envoie un e-mail de test)
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
@@ -63,6 +64,35 @@ try {
 // 7. Stockage
 const s3 = env.S3_ACCESS_KEY && env.S3_ACCESS_KEY !== 'a-definir';
 console.log(s3 ? '• Stockage : clés renseignées' : '• Stockage : clés pas encore renseignées (normal avant l’initialisation de Garage)');
+
+// 8. E-mail du formulaire de contact (Gmail + mot de passe d'application)
+if (env.SMTP_USER && env.SMTP_PASSWORD) {
+  const { default: nodemailer } = await import('nodemailer');
+  const pass = env.SMTP_PASSWORD.replace(/\s+/g, '');
+  ligne(pass.length === 16, `Mot de passe d’application : ${pass.length} caractères (attendu : 16, espaces retirés)`);
+  const port = Number(env.SMTP_PORT ?? 465);
+  const t = nodemailer.createTransport({ host: env.SMTP_HOST ?? 'smtp.gmail.com', port, secure: port === 465, auth: { user: env.SMTP_USER.trim(), pass } });
+  try {
+    await t.verify();
+    ligne(true, 'Connexion au serveur d’e-mail : acceptée');
+    if (process.argv.includes('--email')) {
+      await t.sendMail({ from: env.SMTP_USER.trim(), to: (env.CONTACT_DESTINATAIRE ?? env.SMTP_USER).trim(), subject: 'Test du formulaire de contact', text: 'Si vous lisez ceci, l’envoi d’e-mails du site fonctionne.' });
+      ligne(true, 'E-mail de test envoyé : regardez votre boîte de réception.');
+    }
+  } catch (e) {
+    ligne(false, `Connexion au serveur d’e-mail refusée (${e.message}). Vérifiez l’adresse Gmail et le mot de passe d’application.`);
+  }
+} else {
+  ligne(false, 'E-mail : SMTP_USER ou SMTP_PASSWORD manquant');
+}
+try {
+  const db = new DatabaseSync(join(env.DATA_DIR ?? '/data', 'site.db'));
+  const { n } = db.prepare('SELECT count(*) AS n FROM messages WHERE envoye = 0').get();
+  ligne(n === 0, `Messages de contact en attente d’envoi : ${n}`);
+} catch {}
+
+// 9. Anti-robot Turnstile
+ligne(Boolean(env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim()), 'Turnstile : clé de site et clé secrète renseignées');
 
 console.log(ok ? '\nTout est en ordre.\n' : '\nCorrigez les lignes ✗ ci-dessus.\n');
 process.exit(ok ? 0 : 1);

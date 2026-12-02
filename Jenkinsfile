@@ -12,6 +12,10 @@ pipeline {
     GARAGE_ADMIN_TOKEN  = credentials('garage-admin-token')
     S3_ACCESS_KEY       = credentials('site-s3-access-key')
     S3_SECRET_KEY       = credentials('site-s3-secret-key')
+    SMTP_USER           = credentials('site-smtp-user')
+    SMTP_PASSWORD       = credentials('site-smtp-password')
+    TURNSTILE_SITE_KEY  = credentials('site-turnstile-site-key')
+    TURNSTILE_SECRET_KEY = credentials('site-turnstile-secret-key')
   }
   stages {
     stage('Construire l’image') {
