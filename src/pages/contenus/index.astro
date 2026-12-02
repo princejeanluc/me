@@ -1,0 +1,38 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHead from '../../components/PageHead.astro';
+import Filtres from '../../components/Filtres.astro';
+import Icon from '../../components/Icon.astro';
+import { SITE } from '../../data/site';
+import { articlesPublies, fmtDate } from '../../lib/contenu';
+const contenus = await articlesPublies();
+---
+<Base titre="Contenus" planche="Contenus" description="Articles, vidéos et formats courts : découvertes, méthodes, partages de connaissances.">
+  <PageHead titre="Contenus" chapo="Articles, vidéos et formats courts : découvertes, méthodes, partages de connaissances." illustration="/images/onde.webp" ariane={[{ href: '/', label: 'Accueil' }, { label: 'Contenus' }]} />
+  <section class="band" style="padding-top:24px"><div class="wrap">
+    <span id="articles"></span><span id="medias"></span>
+    <Filtres cible="cl" tout="Tout" options={['Article', 'Vidéo YouTube', 'Vidéo TikTok']} vide="Rien dans cette catégorie pour l’instant."><span class="grow"></span><a class="btn ghost sm" href="/recherche">Rechercher</a></Filtres>
+    {contenus.length ? (
+      <ul class="list" id="cl" style="border-top:0">
+        {contenus.map((a) => (
+          <li data-filtre={a.data.type}><a href={a.data.type === 'Article' ? `/contenus/${a.id}` : a.data.lien ?? '#'}>
+            <span class="d">{fmtDate.format(a.data.date)}</span>
+            <div><h4>{a.data.titre}</h4><p style="margin:4px 0 0;font-size:17px;color:#3c3a36">{a.data.chapo}</p></div>
+            <span class="m">{a.data.type} · {a.data.duree}</span></a></li>
+        ))}
+      </ul>
+    ) : (
+      <p id="cl" style="padding:24px 0;margin:0;border-top:1px solid var(--navy)">Les premiers articles et vidéos arrivent bientôt. Suivez-moi sur les réseaux pour ne rien manquer.</p>
+    )}
+    <div class="two" style="margin-top:56px">
+      <div class="panel" style="border-color:var(--navy)"><h3>Suivre les nouveaux contenus</h3><p style="margin:0 0 12px">La lettre d’information arrive avec les premiers articles. En attendant, LinkedIn est le meilleur moyen d’être prévenu.</p><a class="btn" href={SITE.reseaux.linkedin}>Me suivre sur LinkedIn</a></div>
+      <div class="panel"><h3>Suivre ailleurs</h3>
+        <ul class="list" style="border:0">
+          <li><a href={SITE.reseaux.youtube} style="grid-template-columns:28px 1fr"><span class="contact" style="border:0;display:block"><Icon name="yt" /></span><h4>YouTube : JLN</h4></a></li>
+          <li><a href={SITE.reseaux.tiktok} style="grid-template-columns:28px 1fr"><span class="contact" style="border:0;display:block"><Icon name="tt" /></span><h4>TikTok : JLN</h4></a></li>
+          <li><a href={SITE.reseaux.linkedin} style="grid-template-columns:28px 1fr"><span class="contact" style="border:0;display:block"><Icon name="li" /></span><h4>LinkedIn</h4></a></li>
+        </ul>
+      </div>
+    </div>
+  </div></section>
+</Base>

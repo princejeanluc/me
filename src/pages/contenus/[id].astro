@@ -1,0 +1,32 @@
+---
+import { render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { articlesPublies, fmtDate } from '../../lib/contenu';
+import { DOMAINES } from '../../data/domaines';
+import { SITE } from '../../data/site';
+
+export async function getStaticPaths() {
+  const tous = await articlesPublies();
+  return tous.filter((a) => a.data.type === 'Article').map((a) => ({ params: { id: a.id }, props: { article: a, autres: tous.filter((x) => x.id !== a.id && x.data.type === 'Article').slice(0, 2) } }));
+}
+const { article, autres } = Astro.props;
+const { Content } = await render(article);
+const dom = DOMAINES.find((d) => d.nom === article.data.domaine)!;
+const url = new URL(Astro.url.pathname, Astro.site).href;
+---
+<Base titre={article.data.titre} planche="Article" description={article.data.chapo}>
+  <section class="ph1"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div>
+    <div class="crumb"><a href="/contenus">Contenus</a> / Article · {article.data.domaine}</div>
+    <h1>{article.data.titre}</h1><p>{article.data.chapo}</p>
+    <p class="note" style="margin-top:16px">{fmtDate.format(article.data.date)} · {article.data.duree} de lecture</p>
+  </div></div></section>
+  <section class="band" style="padding-top:48px"><div class="wrap art">
+    <div class="prose"><Content /></div>
+    <aside>
+      <section><h5>Domaine</h5><a class="tag o" href={`/domaines/${dom.slug}`}>{dom.nom}</a></section>
+      <section><h5>Partager</h5><a class="voir" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>Sur LinkedIn</a></section>
+      {autres.length > 0 && <section><h5>À lire ensuite</h5>{autres.map((a) => <p style="margin:0 0 12px"><a href={`/contenus/${a.id}`} style="font:500 16px var(--sans);color:var(--navy)">{a.data.titre}</a></p>)}</section>}
+      <section><h5>Me suivre</h5><a class="voir" href={SITE.reseaux.linkedin}>LinkedIn</a></section>
+    </aside>
+  </div></section>
+</Base>
