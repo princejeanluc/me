@@ -12,7 +12,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "start": "node ./dist/server/entry.mjs",
-    "compare": "node scripts/compare.mjs"
+    "compare": "node scripts/compare.mjs",
+    "admin:init": "node scripts/admin-init.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.1.15",
