@@ -1,0 +1,35 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHead from '../components/PageHead.astro';
+import { EXPERIENCES, FORMATION, COMPETENCES, CV_GENERAL } from '../data/parcours';
+---
+<Base titre="À propos" planche="À propos" description="Ingénieur en data science et actuaire : parcours, formation, compétences et CV.">
+  <PageHead titre="Ma synthèse" chapo="Ingénieur en data science et actuaire. Je transforme des problèmes flous en systèmes lisibles." ariane={[{ href: '/', label: 'Accueil' }, { label: 'À propos' }]} />
+  <section class="band" style="padding-top:48px"><div class="wrap about">
+    <div>
+      <img src="/images/conference.webp" alt="Intervention lors d’un événement du CAJEF" style="border:1px solid var(--line2)" />
+      <div class="cvbox"><h3>Mon CV</h3>
+        {CV_GENERAL && <div class="cvrow"><div><b>CV général</b><small>PDF</small></div><a class="btn sm" href={CV_GENERAL} download>Télécharger</a></div>}
+        <div class="cvrow"><div><b>Vous recrutez pour une offre précise ?</b><small>Je vous envoie un CV adapté à votre poste, par lien privé.</small></div><a class="btn ghost sm" href="/contact?objet=cv">Le demander</a></div>
+      </div>
+    </div>
+    <div>
+      <h2 style="font-size:30px;margin-bottom:16px">Parcours</h2>
+      <ol class="tl">{EXPERIENCES.map(([d, t, x]) => <li><small>{d}</small><b>{t}</b>{x}</li>)}</ol>
+      <h2 style="font-size:30px;margin:36px 0 12px">Formation</h2>
+      <ol class="tl">{FORMATION.map(([d, t, x]) => <li><small>{d}</small><b>{t}</b>{x}</li>)}</ol>
+    </div>
+  </div></section>
+  <section class="band" style="background:var(--paper)"><div class="wrap">
+    <div class="sh"><h2>Compétences</h2></div>
+    <div class="tw" style="border:0;background:none"><table class="mtab"><tbody>{COMPETENCES.map(([k, v]) => <tr><td style="width:30%"><b>{k}</b></td><td>{v}</td></tr>)}</tbody></table></div>
+  </div></section>
+  <section class="band"><div class="wrap">
+    <div class="sh"><h2>Comment je travaille avec une équipe</h2></div>
+    <div class="soft">
+      <div><h4>Écoute du ressenti</h4><p>Je cherche ce que les gens vivent, pas seulement ce qu’ils demandent.</p></div>
+      <div><h4>Priorisation</h4><p>Pas tout d’un coup : importance et dépendances d’abord.</p></div>
+      <div><h4>Engagement</h4><p>Lauréat du Hackathon Hedera Tunisia 2024 (Digiland), responsable programme CA2E–CAJEF en 2025.</p></div>
+    </div>
+  </div></section>
+</Base>
