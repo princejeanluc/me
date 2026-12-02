@@ -12,7 +12,7 @@
 | Style | **CSS de la maquette, repris tel quel** | Tailwind, kit d'UI |
 | Recherche | **Pagefind** | Algolia, recherche maison |
 | Statistiques | **Umami**, auto-hébergé | Plausible, Google Analytics |
-| Commentaires | **Remark42**, auto-hébergé | Giscus, Disqus |
+| Commentaires | **Maison** (SQLite du site), relus avant publication | Remark42, Giscus, Disqus |
 | Formulaire de contact | **Route serveur + SMTP + Cloudflare Turnstile** | Formspree |
 | Hébergement | **Votre VPS, Docker, Traefik, Cloudflare** | Netlify, Vercel |
 | Déploiement | **Votre Jenkins** | GitHub Actions |
@@ -50,12 +50,13 @@
 - Il fournit vues, provenance et pages les plus lues.
 - Plus tard, le tableau de bord de l'espace privé pourra lire son API pour reproduire l'écran de la maquette.
 
-## 7. Commentaires : Remark42
+## 7. Commentaires : maison (révisé à l'étape 7)
 - **Giscus oblige à avoir un compte GitHub** : c'est un frein pour un recruteur ou un follower non technique.
-- Remark42 est auto-hébergé, accepte une connexion par e-mail ou de façon anonyme, propose la modération (approuver, rejeter) et les réactions. Il tient dans un seul conteneur.
+- Remark42 était prévu, mais il ne sait pas faire relire un commentaire avant publication et son widget ne peut pas reprendre le style de la maquette.
+- Les commentaires et réactions vivent donc dans la base SQLite du site : formulaire Nom, E-mail, Commentaire comme la maquette, relecture avant publication, et écran « Commentaires » de l'espace privé (approuver, répondre, rejeter). Aucun conteneur en plus.
 
 ## 8. Contact
-- Une route serveur Astro envoie l'e-mail par SMTP, au choix Brevo, Resend ou votre propre fournisseur.
+- Une route serveur Astro envoie l'e-mail par SMTP avec le compte Gmail de la propriétaire et un mot de passe d'application : gratuit, environ 500 e-mails par jour, et les messages arrivent dans sa propre boîte (pas de spam). Chaque message est aussi gardé dans la base.
 - Cloudflare Turnstile (gratuit et sans casse-tête) bloque le spam, avec un champ piège en complément.
 
 ## 9. Hébergement : VPS + Traefik + Cloudflare
@@ -63,7 +64,6 @@
   - `princejeanluc.work` et `www` : le site (www redirige vers le domaine nu)
   - `preview.princejeanluc.work` : la branche `develop`, pour relire avant de publier
   - `stats.princejeanluc.work` : Umami
-  - `comments.princejeanluc.work` : Remark42
   - `jk.princejeanluc.work` : Jenkins, derrière Cloudflare Access
 - Cloudflare est en proxy, en mode SSL « Full (strict) ». Les certificats viennent du résolveur Traefik déjà en place.
 
@@ -98,7 +98,7 @@ Next.js serait le bon choix si : 1) le site doit devenir une application avec co
 - 8 Go de RAM, 144 Go de disque (environ 25 % utilisés), Docker Compose, secrets dans les credentials Jenkins.
 - Traefik v3.6.1 (443 publié, 8085 → 8080 publié). Tournent : excalidraw (+ postgres, room, storage), tldraw, phpMyAdmin, MariaDB.
 - Arrêtés : Jenkins, Posa (front, mcp, scraper, worker), Prometheus, Grafana.
-- Budget mémoire estimé pour le site : site Astro environ 150 Mo, Umami + Postgres environ 300 Mo, Remark42 environ 50 Mo, Jenkins 1 à 2 Go pendant un build. Ça tient largement dans 8 Go.
+- Budget mémoire estimé pour le site : site Astro environ 150 Mo, Umami + Postgres environ 300 Mo, Jenkins 1 à 2 Go pendant un build. Ça tient largement dans 8 Go.
 
 ## Comment Claude Code reproduit fidèlement la maquette
 

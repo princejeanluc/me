@@ -94,5 +94,26 @@ try {
 // 9. Anti-robot Turnstile
 ligne(Boolean(env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim()), 'Turnstile : clé de site et clé secrète renseignées');
 
+// 10. Statistiques Umami
+const defini = (v) => v && v.trim() && v.trim() !== 'a-definir';
+if (defini(env.UMAMI_USER) && defini(env.UMAMI_PASSWORD) && defini(env.UMAMI_WEBSITE_ID)) {
+  const url = env.UMAMI_URL ?? 'http://umami:3000';
+  try {
+    const r = await fetch(`${url}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: env.UMAMI_USER.trim(), password: env.UMAMI_PASSWORD.trim() }) });
+    const d = await r.json().catch(() => ({}));
+    ligne(Boolean(d.token), d.token ? 'Umami : connexion acceptée' : `Umami : connexion refusée (${r.status}${d.requiresTwoFactor ? ', double authentification active sur ce compte' : ''})`);
+    if (d.token) {
+      const fin = Date.now();
+      const s = await fetch(`${url}/api/websites/${env.UMAMI_WEBSITE_ID.trim()}/stats?startAt=${fin - 30 * 86_400_000}&endAt=${fin}`, { headers: { Authorization: `Bearer ${d.token}` } });
+      const st = await s.json().catch(() => ({}));
+      ligne(s.ok, s.ok ? `Umami : site trouvé, ${st.visitors ?? 0} visiteurs sur 30 jours` : `Umami : site introuvable (${s.status}). Vérifiez site-umami-website-id.`);
+    }
+  } catch (e) {
+    ligne(false, `Umami injoignable (${e.message}). Le conteneur umami-jln tourne-t-il ?`);
+  }
+} else {
+  console.log('• Statistiques : compte Umami pas encore renseigné (normal avant la configuration d’Umami)');
+}
+
 console.log(ok ? '\nTout est en ordre.\n' : '\nCorrigez les lignes ✗ ci-dessus.\n');
 process.exit(ok ? 0 : 1);
