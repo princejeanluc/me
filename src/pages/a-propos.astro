@@ -1,7 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import PageHead from '../components/PageHead.astro';
-import { EXPERIENCES, FORMATION, COMPETENCES, CV_GENERAL } from '../data/parcours';
+import { EXPERIENCES, FORMATION, COMPETENCES } from '../data/parcours';
+import { cvGeneral } from '../lib/cv';
+
+export const prerender = false; // le bouton du CV général dépend du dépôt fait dans l'espace privé
+const cv = cvGeneral();
 ---
 <Base titre="À propos" planche="À propos" description="Ingénieur en data science et actuaire : parcours, formation, compétences et CV.">
   <PageHead titre="Ma synthèse" chapo="Ingénieur en data science et actuaire. Je transforme des problèmes flous en systèmes lisibles." ariane={[{ href: '/', label: 'Accueil' }, { label: 'À propos' }]} />
@@ -9,7 +13,7 @@ import { EXPERIENCES, FORMATION, COMPETENCES, CV_GENERAL } from '../data/parcour
     <div>
       <img src="/images/conference.webp" alt="Intervention lors d’un événement du CAJEF" style="border:1px solid var(--line2)" />
       <div class="cvbox"><h3>Mon CV</h3>
-        {CV_GENERAL && <div class="cvrow"><div><b>CV général</b><small>PDF</small></div><a class="btn sm" href={CV_GENERAL} download>Télécharger</a></div>}
+        {cv && <div class="cvrow"><div><b>CV général</b><small>PDF, mis à jour le {new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(cv.depose))}</small></div><a class="btn sm" href="/cv.pdf" download>Télécharger</a></div>}
         <div class="cvrow"><div><b>Vous recrutez pour une offre précise ?</b><small>Je vous envoie un CV adapté à votre poste, par lien privé.</small></div><a class="btn ghost sm" href="/contact?objet=cv">Le demander</a></div>
       </div>
     </div>
