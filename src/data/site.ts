@@ -1,7 +1,7 @@
 export const SITE = {
   nom: 'Prince Jean Luc De Nteppe',
   titre: 'Ing. Informatique & Data scientist',
-  accroche: 'Je transforme des problèmes flous en systèmes lisibles',
+  accroche: 'Comprendre le but, chercher plus simple, partager le chemin',
   email: 'princejeanluc.denteppe@gmail.com',
   annee: 2026,
   // À compléter avec les adresses exactes
