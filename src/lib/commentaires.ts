@@ -34,7 +34,8 @@ export async function deposerCommentaire(f: FormData, type: TypeCommente, slug: 
   if (!champs.nom) return ko('Indiquez votre nom.');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(champs.email)) return ko('L’adresse e-mail ne semble pas valide.');
   if (champs.texte.length < 3) return ko('Le commentaire est vide.');
-  if (!(await verifierTurnstile(String(f.get('cf-turnstile-response') ?? ''), ip))) return ko('La vérification anti-robot a échoué. Réessayez.');
+  const robot = await verifierTurnstile(String(f.get('cf-turnstile-response') ?? ''), ip);
+  if (robot) return ko(robot);
   const d = getDb();
   const { n } = d.prepare("SELECT count(*) AS n FROM commentaires WHERE ip = ? AND recu > datetime('now', '-1 hour')").get(ip) as { n: number };
   if (n >= PAR_IP_HEURE) return ko('Trop de commentaires envoyés depuis votre connexion. Réessayez dans une heure.');

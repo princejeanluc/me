@@ -38,22 +38,24 @@ function valider(c: Champs): string | undefined {
 }
 
 // Vérification Cloudflare Turnstile côté serveur. Sans clé secrète (poste local), la vérification est sautée.
-export async function verifierTurnstile(jeton: string, ip: string): Promise<boolean> {
+// Renvoie null si tout va bien, sinon le message à afficher. La raison précise part dans les journaux du conteneur.
+export async function verifierTurnstile(jeton: string, ip: string): Promise<string | null> {
   const secret = env('TURNSTILE_SECRET_KEY');
-  if (!secret) return process.env.NODE_ENV !== 'production' || !env('TURNSTILE_SITE_KEY');
-  if (!jeton) return false;
+  if (!secret) return process.env.NODE_ENV !== 'production' || !env('TURNSTILE_SITE_KEY') ? null : 'La vérification anti-robot n’est pas configurée.';
+  if (!jeton) return 'La vérification anti-robot n’était pas terminée. Attendez que la case Cloudflare affiche « Réussi », puis renvoyez.';
   try {
     const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
       body: new URLSearchParams({ secret, response: jeton, remoteip: ip }),
       signal: AbortSignal.timeout(8000),
     });
-    const d = (await r.json()) as { success?: boolean };
-    return d.success === true;
+    const d = (await r.json()) as { success?: boolean; 'error-codes'?: string[]; hostname?: string };
+    if (d.success === true) return null;
+    console.error(`[turnstile] refus : ${(d['error-codes'] ?? []).join(', ') || 'sans code'} (hostname ${d.hostname ?? '?'})`);
   } catch (e) {
-    console.error('[contact] Turnstile injoignable :', e);
-    return false;
+    console.error('[turnstile] Cloudflare injoignable :', e);
   }
+  return 'La vérification anti-robot a échoué. Rechargez la page et réessayez.';
 }
 
 function tropDeMessages(ip: string): boolean {
@@ -69,8 +71,8 @@ export async function recevoirMessage(f: FormData, ip: string): Promise<Resultat
   if (String(f.get('site_web') ?? '')) return { ok: true };
   const erreur = valider(champs);
   if (erreur) return { ok: false, erreur, champs };
-  if (!(await verifierTurnstile(String(f.get('cf-turnstile-response') ?? ''), ip)))
-    return { ok: false, erreur: 'La vérification anti-robot a échoué. Réessayez.', champs };
+  const robot = await verifierTurnstile(String(f.get('cf-turnstile-response') ?? ''), ip);
+  if (robot) return { ok: false, erreur: robot, champs };
   if (tropDeMessages(ip))
     return { ok: false, erreur: 'Trop de messages envoyés depuis votre connexion. Réessayez dans une heure.', champs };
 

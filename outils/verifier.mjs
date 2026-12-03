@@ -92,7 +92,22 @@ try {
 } catch {}
 
 // 9. Anti-robot Turnstile
-ligne(Boolean(env.TURNSTILE_SITE_KEY?.trim() && env.TURNSTILE_SECRET_KEY?.trim()), 'Turnstile : clé de site et clé secrète renseignées');
+const tsSite = env.TURNSTILE_SITE_KEY?.trim() ?? '';
+const tsSecret = env.TURNSTILE_SECRET_KEY?.trim() ?? '';
+ligne(Boolean(tsSite && tsSecret), 'Turnstile : clé de site et clé secrète renseignées');
+if (tsSite && tsSecret) {
+  ligne(tsSite !== tsSecret, 'Turnstile : les deux clés sont différentes');
+  ligne(tsSite.startsWith('0x'), `Turnstile : la clé de site commence par 0x (${tsSite.slice(0, 6)}…)`);
+  try {
+    // Un faux jeton : Cloudflare doit répondre « jeton invalide » et non « clé secrète invalide ».
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret: tsSecret, response: 'test-verificateur' }) });
+    const codes = (await r.json())['error-codes'] ?? [];
+    const mauvaiseCle = codes.includes('invalid-input-secret') || codes.includes('missing-input-secret');
+    ligne(!mauvaiseCle, mauvaiseCle ? 'Turnstile : Cloudflare refuse la clé secrète. Recopiez la « Secret Key » dans site-turnstile-secret-key.' : 'Turnstile : clé secrète acceptée par Cloudflare');
+  } catch (e) {
+    ligne(false, `Turnstile : Cloudflare injoignable depuis le conteneur (${e.message})`);
+  }
+}
 
 // 10. Statistiques Umami
 const defini = (v) => v && v.trim() && v.trim() !== 'a-definir';
