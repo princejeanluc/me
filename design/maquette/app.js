@@ -85,10 +85,10 @@ const domSvg=()=>`<svg viewBox="0 0 600 430" role="img" aria-label="Domaines exp
 const S={};
 S.accueil={sheet:'Accueil',html:()=>`
 <section class="hero"><div class="wrap">
- <div class="h-t"><h1>Je transforme des problèmes <span class="fl">flous</span> en systèmes <span class="li">lisibles</span></h1></div>
+ <div class="h-t"><h1><span class="ln">Comprendre le but.</span> <span class="ln">Chercher plus <span class="li">simple</span>.</span> <span class="ln">Partager le chemin.</span></h1></div>
  <div class="h-p"><span class="calque c3"></span><img src="assets/portrait.webp" alt="Portrait au trait de Prince Jean Luc De Nteppe"><span class="calque c1"></span><span class="calque c2"></span><span class="cote v">1/3 · 1/4</span>
   <div class="nameplate"><b>Prince Jean Luc De Nteppe</b><span>Ing. Informatique &amp; Data scientist</span></div></div>
- <div class="h-c"><p>Data science au centre, avec le développement, le DevOps, l’UX, l’actuariat et le graphisme autour : de la douleur réelle jusqu’au système qui tourne.</p>
+ <div class="h-c"><p>Avant l’outil, trois questions : quel est l’objectif, est-ce utile, n’y a-t-il pas plus simple ? Données, code, design : je prends ce qui sert. Et je partage le chemin, échecs compris.</p>
   <div class="row"><a class="btn" href="#projets">Voir les projets</a><a class="btn ghost" href="#apropos">Ma synthèse en 2 minutes</a></div></div>
 </div></section>
 <nav class="trip" aria-label="Accès rapides"><div class="wrap"><a href="#projets">Projets</a><a href="#contenus">Contenu</a><a href="#demarche">Démarche</a></div></nav>
@@ -216,7 +216,7 @@ S.demarche={sheet:'Démarche',html:()=>pageHead('<a href="#accueil">Accueil</a> 
  <tr><td><b>Exécuter</b></td><td>Prévoir la panne des API de données dès le départ.</td><td>Application et scénarios de repli</td></tr></tbody></table></div>
  <p style="margin-top:28px"><a class="btn" href="#projet-posa">Voir l’étude de cas Posa</a></p></div></section>`};
 
-S.apropos={sheet:'À propos',html:()=>pageHead('<a href="#accueil">Accueil</a> / À propos','Ma synthèse','Ingénieur en data science et actuaire. Je transforme des problèmes flous en systèmes lisibles.')+`
+S.apropos={sheet:'À propos',html:()=>pageHead('<a href="#accueil">Accueil</a> / À propos','Ma synthèse','Ingénieur en data science et actuaire. Je pars du but, je cherche plus simple et je partage le chemin.')+`
 <section class="band" style="padding-top:48px"><div class="wrap about">
  <div><img src="assets/conference.webp" alt="Intervention lors d’un événement du CAJEF" style="border:1px solid var(--line2)">
   <div class="cvbox"><h3>Mon CV</h3>
