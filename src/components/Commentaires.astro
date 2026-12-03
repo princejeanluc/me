@@ -43,6 +43,25 @@ const depuis = (iso: string) => {
   {ouverts && site && <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>}
 </section>}
 <script>
+  // Tant que la case Cloudflare n'a pas fini, on n'envoie pas : sinon le serveur refuserait le message.
+  function attendreTurnstile(f: HTMLFormElement, e: SubmitEvent): boolean {
+    if (!f.querySelector('.cf-turnstile')) return false;
+    const jeton = f.querySelector<HTMLInputElement>('input[name="cf-turnstile-response"]')?.value;
+    if (jeton) return false;
+    e.preventDefault();
+    let p = f.querySelector<HTMLElement>('.err.attente');
+    if (!p) {
+      p = document.createElement('p');
+      p.className = 'err attente';
+      p.setAttribute('role', 'alert');
+      f.querySelector('.cf-turnstile')!.after(p);
+    }
+    p.textContent = 'Un instant : la vérification anti-robot n’est pas terminée. Renvoyez quand la case affiche « Réussi ».';
+    return true;
+  }
+  const cmf = document.getElementById('cmf') as HTMLFormElement | null;
+  cmf?.addEventListener('submit', (e) => attendreTurnstile(cmf, e));
+
   const re = document.getElementById('re');
   re?.addEventListener('click', async (e) => {
     const b = (e.target as HTMLElement).closest('button');
