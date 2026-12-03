@@ -14,8 +14,9 @@ import { SITE } from '../data/site';
 
 // `prive` : page de l'espace privé (sans en-tête ni cartouche du site, non indexée).
 // `noindex` : page publique mais non référencée (CV par offre).
-interface Props { titre?: string; description?: string; planche: string; prive?: boolean; noindex?: boolean }
-const { titre, description = `${SITE.nom}, ${SITE.titre}. ${SITE.accroche}.`, planche, prive = false, noindex = prive } = Astro.props;
+// `image` : aperçu pour LinkedIn et les réseaux (par défaut, le portrait).
+interface Props { titre?: string; description?: string; planche: string; prive?: boolean; noindex?: boolean; image?: string }
+const { titre, description = `${SITE.nom}, ${SITE.titre}. ${SITE.accroche}.`, planche, prive = false, noindex = prive, image = '/images/portrait.webp' } = Astro.props;
 const chemin = Astro.url.pathname.endsWith('/') ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.titre}`;
 ---
@@ -27,9 +28,18 @@ const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.tit
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={new URL(chemin, Astro.site)} />
+    <meta property="og:type" content={chemin.startsWith('/contenus/') && chemin !== '/contenus/' ? 'article' : 'website'} />
+    <meta property="og:site_name" content={SITE.nom} />
+    <meta property="og:locale" content="fr_FR" />
+    <meta property="og:url" content={new URL(chemin, Astro.site)} />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={new URL('/images/portrait.webp', Astro.site)} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {chemin === '/' && <script type="application/ld+json" set:html={JSON.stringify({
+      '@context': 'https://schema.org', '@type': 'Person', name: SITE.nom, jobTitle: SITE.titre, url: Astro.site?.href,
+      image: new URL('/images/portrait.webp', Astro.site).href, sameAs: Object.values(SITE.reseaux).filter((u) => u.startsWith('https://') && new URL(u).pathname.length > 1),
+    })} />}
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     {!noindex && <script is:inline defer src="/suivi.js"></script>}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
