@@ -5,6 +5,7 @@
 #   /opt/site-jln/data     base SQLite + sauvegardes quotidiennes
 #   /opt/site-jln/garage   fichiers (images, PDF, CV privés)
 #   /opt/site-jln/umami    base PostgreSQL des statistiques
+#   /opt/site-jln/sauvegardes/umami   copies quotidiennes de la base d'Umami
 services:
   site:
     build: .
@@ -113,6 +114,31 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - interne
+
+  # Sauvegarde quotidienne de la base d'Umami (14 jours gardés) dans /opt/site-jln/sauvegardes/umami.
+  # La base du site se sauvegarde elle-même (data/sauvegardes) ; Garage prend un instantané de ses métadonnées toutes les 6 h.
+  umami-sauvegarde:
+    image: postgres:17-alpine
+    container_name: umami-sauvegarde-jln
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${UMAMI_DB_PASSWORD:?}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/sauvegardes/umami-$$(date +%F).sql.gz
+          pg_dump -h umami-db -U umami umami | gzip > $$f.tmp && mv $$f.tmp $$f && echo "sauvegarde $$f"
+          find /sauvegardes -name 'umami-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+    volumes:
+      - /opt/site-jln/sauvegardes/umami:/sauvegardes
+    depends_on:
+      umami-db:
+        condition: service_healthy
     networks:
       - interne
 
