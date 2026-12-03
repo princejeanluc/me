@@ -20,7 +20,7 @@ const tagsDe = (d: Record<string, any>) => [...(d.domaines ?? []), ...(d.domaine
     <span class="grow"></span>
     <input class="chip" style="min-width:200px;font-weight:400" placeholder="Filtrer par titre" aria-label="Filtrer par titre" id="ft" />
   </div>
-  <div class="tw"><table class="tbl">
+  <div class="tw" tabindex="0" role="region" aria-label="Tableau, défilable sur petit écran"><table class="tbl">
     <thead><tr><th>Titre</th><th>Type</th><th>Statut</th><th>Tags</th><th class="n">Vues</th><th>Modifiée</th><th aria-label="Action"></th></tr></thead>
     <tbody>{pages.map((p) => {
       const lien = `/admin/editeur?type=${p.type}&slug=${p.slug}`;

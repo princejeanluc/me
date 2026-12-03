@@ -28,7 +28,7 @@ const max = (b: { valeur: number }[]) => Math.max(1, ...b.map((x) => x.valeur));
     </div>
   </div>
   <div class="g2">
-    <div class="tw"><table class="tbl">
+    <div class="tw" tabindex="0" role="region" aria-label="Tableau, défilable sur petit écran"><table class="tbl">
       <thead><tr><th>Page la plus vue</th><th>Type</th><th class="n">Vues</th><th class="n">Visiteurs</th></tr></thead>
       <tbody>{s.pages && s.pages.length > 0
         ? s.pages.map((pg) => <tr><td>{pg.lien ? <a href={pg.lien}>{pg.titre}</a> : pg.titre}</td><td>{pg.type}</td><td class="n">{pg.vues.toLocaleString('fr-FR')}</td><td class="n">{pg.visiteurs.toLocaleString('fr-FR')}</td></tr>)

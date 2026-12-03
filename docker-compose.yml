@@ -5,6 +5,7 @@
 #   /opt/site-jln/data     base SQLite + sauvegardes quotidiennes
 #   /opt/site-jln/garage   fichiers (images, PDF, CV privés)
 #   /opt/site-jln/umami    base PostgreSQL des statistiques
+#   /opt/site-jln/sauvegardes/umami   copies quotidiennes de la base d'Umami
 services:
   site:
     build: .
@@ -44,10 +45,18 @@ services:
       - "traefik.http.routers.site.entrypoints=websecure"
       - "traefik.http.routers.site.tls=true"
       - "traefik.http.routers.site.tls.certresolver=le"
-      - "traefik.http.routers.site.middlewares=site-www"
+      - "traefik.http.routers.site.middlewares=site-www,site-securite"
       - "traefik.http.middlewares.site-www.redirectregex.regex=^https://www\\.princejeanluc\\.work/(.*)"
       - "traefik.http.middlewares.site-www.redirectregex.replacement=https://princejeanluc.work/$${1}"
       - "traefik.http.middlewares.site-www.redirectregex.permanent=true"
+      # En-têtes de sécurité sur toutes les réponses (pages générées comme pages serveur).
+      # Scripts autorisés : le site, Cloudflare Turnstile et Umami. Les PDF du site peuvent s'afficher dans le site lui-même.
+      - "traefik.http.middlewares.site-securite.headers.contentSecurityPolicy=default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://stats.princejeanluc.work; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https://stats.princejeanluc.work https://challenges.cloudflare.com; frame-src 'self' https://challenges.cloudflare.com; object-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'self'"
+      - "traefik.http.middlewares.site-securite.headers.customFrameOptionsValue=SAMEORIGIN"
+      - "traefik.http.middlewares.site-securite.headers.contentTypeNosniff=true"
+      - "traefik.http.middlewares.site-securite.headers.referrerPolicy=strict-origin-when-cross-origin"
+      - "traefik.http.middlewares.site-securite.headers.permissionsPolicy=camera=(), microphone=(), geolocation=(), payment=()"
+      - "traefik.http.middlewares.site-securite.headers.stsSeconds=31536000"
       - "traefik.http.services.site.loadbalancer.server.port=4321"
 
   # Stockage de fichiers S3, joignable seulement par le site : aucun label Traefik, aucun port publié.
@@ -105,6 +114,31 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - interne
+
+  # Sauvegarde quotidienne de la base d'Umami (14 jours gardés) dans /opt/site-jln/sauvegardes/umami.
+  # La base du site se sauvegarde elle-même (data/sauvegardes) ; Garage prend un instantané de ses métadonnées toutes les 6 h.
+  umami-sauvegarde:
+    image: postgres:17-alpine
+    container_name: umami-sauvegarde-jln
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${UMAMI_DB_PASSWORD:?}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/sauvegardes/umami-$$(date +%F).sql.gz
+          pg_dump -h umami-db -U umami umami | gzip > $$f.tmp && mv $$f.tmp $$f && echo "sauvegarde $$f"
+          find /sauvegardes -name 'umami-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+    volumes:
+      - /opt/site-jln/sauvegardes/umami:/sauvegardes
+    depends_on:
+      umami-db:
+        condition: service_healthy
     networks:
       - interne
 

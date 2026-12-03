@@ -29,7 +29,7 @@ const tags = compterTags();
 ---
 <Admin titre="Types de pages et tags" sousTitre="Structure du contenu" courant="/admin/taxonomie">
   <div class="tax">
-    <div class="tw"><table class="tbl">
+    <div class="tw" tabindex="0" role="region" aria-label="Tableau, défilable sur petit écran"><table class="tbl">
       <thead><tr><th>Type de page</th><th>Blocs du gabarit</th><th class="n">Pages</th></tr></thead>
       <tbody>{TYPES.map(([t, blocs]) => <tr><td><a href={`/admin/editeur?type=${t}`}>{LIBELLES[t]}</a></td><td>{blocs}</td><td class="n">{compte(t)}</td></tr>)}</tbody>
     </table></div>
