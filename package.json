@@ -13,6 +13,7 @@
     "check": "astro check",
     "start": "node ./dist/server/entry.mjs",
     "compare": "node scripts/compare.mjs",
+    "audit": "node scripts/audit.mjs",
     "admin:init": "node outils/preparer-secrets.mjs"
   },
   "dependencies": {
@@ -29,6 +30,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.20.7",
     "@types/nodemailer": "^8.0.2",

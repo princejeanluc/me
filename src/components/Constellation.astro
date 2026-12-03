@@ -2,7 +2,7 @@
 import { DOMAINES } from '../data/domaines';
 const [centre, ...autres] = DOMAINES;
 ---
-<svg viewBox="0 0 600 430" role="img" aria-label="Domaines explorés, DataScience au centre">
+<svg viewBox="0 0 600 430" role="group" aria-label="Domaines explorés, DataScience au centre">
   <defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="7" fill="#CC79CD" /></pattern></defs>
   {autres.map((d) => <line x1={centre.x} y1={centre.y} x2={d.x} y2={d.y} stroke="#0B1F3A" stroke-width="1" stroke-dasharray="3 5" opacity=".45" />)}
   {DOMAINES.map((d) => (
