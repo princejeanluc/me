@@ -480,7 +480,7 @@ h1,h2,h3,h4{font-family:var(--sans);font-weight:500;letter-spacing:-.02em;line-h
 .exergue{display:grid;grid-template-columns:44px minmax(0,1fr);gap:24px}
 .exergue .hach{min-height:110px}
 .exergue blockquote{margin:0 0 18px;padding:0;border:0;font:500 34px/1.15 var(--sans);letter-spacing:-.02em}
-.exergue em{font-style:normal;color:var(--orchid)}
+.exergue em{font-style:normal;color:var(--orchid-ink)}
 .hach{background:repeating-linear-gradient(135deg,var(--orchid) 0 3px,transparent 3px 10px)}
 .dim{position:relative;border-top:1px solid var(--navy);height:0}
 .dim::before,.dim::after{content:"";position:absolute;top:-6px;height:12px;border-left:1px solid var(--navy)}
@@ -560,7 +560,8 @@ h1,h2,h3,h4{font-family:var(--sans);font-weight:500;letter-spacing:-.02em;line-h
 .notes{display:none;margin-top:8px}
 .notes ol>li{padding-left:28px}
 .notes ol>li::before{font-size:13px;width:16px;border:0}
-.notes a{text-decoration:none;color:var(--orchid-ink)}
+.notes a{color:var(--orchid-ink);text-underline-offset:3px;display:inline-block;padding:11px 12px;margin:-11px -6px}
+.fichier .btn{min-height:44px}
 .appel a{text-decoration:none;color:var(--orchid-ink)}
 .notes>span{display:block;font:500 13px var(--sans);color:#5b6a80;margin-bottom:6px}
 .suite{background:var(--navy);color:var(--cream);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;padding:32px 36px;margin-top:32px}

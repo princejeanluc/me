@@ -62,6 +62,18 @@ const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.tit
         catch { b.textContent = 'Copie impossible'; }
         setTimeout(() => { b.textContent = 'Copier'; b.classList.remove('ok'); }, 2000);
       }));
+      // Vidéos : rien ne se charge depuis YouTube ou TikTok avant le clic sur « Lire ».
+      document.querySelectorAll<HTMLElement>('figure[data-lecteur]').forEach((f) => f.querySelector('.lire')?.addEventListener('click', () => {
+        const ecran = f.querySelector('.ecran')!;
+        const cadre = document.createElement('iframe');
+        cadre.src = f.dataset.lecteur!;
+        cadre.title = f.dataset.titre ?? 'Vidéo';
+        cadre.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        cadre.allowFullscreen = true;
+        cadre.referrerPolicy = 'strict-origin-when-cross-origin';
+        ecran.replaceChildren(cadre);
+        cadre.focus();
+      }));
     </script>
   </body>
 </html>
