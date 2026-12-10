@@ -198,8 +198,8 @@ S.article={sheet:'Article',html:()=>`<section class="ph1"><div class="wrap"><div
   <p class="lead">Il y a deux ans, j’ai livré un modèle de prévision des ventes avec une erreur moyenne de <b>6 %</b> sur le jeu de test. Trois semaines après sa mise en production, l’équipe commerciale avait cessé de l’utiliser.</p>
   <p>Ce texte raconte ce que j’ai compris en cherchant pourquoi : ce n’était pas une question de précision.</p>
   <h2 id="a1">Le modèle n’était pas le problème</h2>
-  <p>Sur le papier, tout allait bien : validation croisée <b>dans le temps</b>, variables calendaires, effet des promotions. Mais le tableau de bord affichait un seul chiffre par semaine, calculé par <code>predict()</code>, sans marge d’erreur<sup class="appel">1</sup>.</p>
-  <aside class="mg note-m"><b>1</b>La fonction donne la médiane attendue, pas la plage où la vente a des chances de tomber.</aside>
+  <p>Sur le papier, tout allait bien : validation croisée <b>dans le temps</b>, variables calendaires, effet des promotions. Mais le tableau de bord affichait un seul chiffre par semaine, calculé par <code>predict()</code>, sans marge d’erreur<sup class="appel"><a href="#n1" id="r1" aria-label="Note 1">1</a></sup>.</p>
+  <aside class="mg note-m" aria-hidden="true"><b>1</b>La fonction donne la médiane attendue, pas la plage où la vente a des chances de tomber.</aside>
   <p>Le premier mois où la réalité s’est écartée de 15 %, la confiance s’est effondrée. La méthode est décrite dans la <a href="#">documentation de LightGBM ↗</a>.</p>
   <blockquote>Un modèle qu’on ne comprend pas est un modèle qu’on n’utilise pas.</blockquote>
   <h2 id="a2">Ce que j’ai changé</h2>
@@ -222,6 +222,10 @@ bornes = {}
   <figure class="l vid"><div class="ecran"><img src="assets/youtube-miniature-tuto.webp" alt=""><button type="button" class="lire" aria-label="Lire la vidéo : Prévoir le risque crypto en Python"><svg viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2 L24 15 L3 28 Z"/></svg></button></div>
    <div class="vcart"><div>${logo('#FCECDE')}</div><div class="gr"><small>Data en pratique · Épisode 04</small>Prévoir le risque crypto en Python</div><div><small>Durée</small>[durée]</div><a class="yt" href="https://www.youtube.com/">Sur YouTube ↗</a></div>
    <figcaption class="cap"><b>Vidéo</b><span>Elle se charge depuis YouTube au moment où vous cliquez.</span></figcaption></figure>
+  <p>Et la version courte, en format vertical :</p>
+  <figure class="l vtk"><div class="ecran"><img src="assets/portrait.webp" alt=""><button type="button" class="lire" aria-label="Lire la vidéo TikTok : l’intervalle en 60 secondes"><svg viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2 L24 15 L3 28 Z"/></svg></button></div>
+   <div class="vcart v"><div>${logo('#FCECDE')}</div><div><small>Vidéo TikTok · JLN</small>L’intervalle de prévision en 60 secondes</div><div><small>Durée</small>[durée]</div><a href="https://www.tiktok.com/">Sur TikTok ↗</a></div>
+   <figcaption class="cap"><b>Vidéo</b><span>Format vertical : le lecteur garde la largeur d’un téléphone.</span></figcaption></figure>
   <h2 id="a4">Les résultats, six mois après</h2>
   <div class="chiffres"><div><b>× 4,7</b><span class="dim"></span><span>utilisateurs actifs par semaine.</span></div><div><b>+1 pt</b><span class="dim"></span><span>d’erreur moyenne, acceptée.</span></div></div>
   <figure class="l"><div class="tart"><table><thead><tr><th scope="col" style="width:52%">Indicateur</th><th scope="col" class="n">Avant</th><th scope="col" class="n hl">Après</th></tr></thead><tbody>
@@ -231,7 +235,7 @@ bornes = {}
   <div class="fichier"><svg viewBox="0 0 28 34" aria-hidden="true"><path d="M1 1 H19 L27 9 V33 H1 Z M19 1 V9 H27" fill="none" stroke="#0B1F3A" stroke-width="1.5"/><path d="M7 17 H21 M7 22 H21 M7 27 H15" stroke="#CC79CD" stroke-width="1.5"/></svg><div><b>Guide de lecture de l’intervalle</b><small>PDF · [poids]</small></div><a class="btn sm" href="#">Télécharger</a></div>
   <a class="renvoi" href="#projet-posa"><div class="im"><img src="assets/posa.webp" alt=""></div><div><small>Projet lié</small><b>Posa</b><span>Lire le marché crypto avant de le prévoir.</span><i>Voir le projet →</i></div></a>
   <div class="sep"><div class="dim"></div></div>
-  <section class="notes" aria-label="Notes"><span>Notes</span><b>1</b>La fonction donne la médiane attendue, pas la plage où la vente a des chances de tomber.</section>
+  <section class="notes" aria-label="Notes"><span>Notes</span><ol><li id="n1">La fonction donne la médiane attendue, pas la plage où la vente a des chances de tomber. <a href="#r1" aria-label="Retour au texte">↩</a></li></ol></section>
  </article>
  <div style="max-width:948px">
  <section class="suite"><div><small>La suite</small><h3>Le projet complet, avec le tableau de bord</h3><p>Problème, démarche, solution et résultat, en détail.</p></div><a class="btn" href="#projet-posa">Voir le projet Posa</a></section>
@@ -338,7 +342,7 @@ S['admin-nouvelle']={sheet:'Admin · Nouvelle page',admin:1,html:()=>adm('admin-
 ].map(([t,x,b,img,h])=>`<a class="ch" href="#${h}"><div class="im"><img src="${img}" alt=""></div><div><h3>${t}</h3><p>${x}</p><small>${b}</small></div><span class="voir">Commencer</span></a>`).join('')}</div>
 <p class="note" style="margin-top:16px">Une vidéo YouTube ou TikTok seule : choisir Article, puis le format « Vidéo » dans le panneau de droite.</p>`)};
 
-const INS=[['Image','Colonne, large ou pleine page, avec légende'],['Paire d’images','Deux images côte à côte'],['Vidéo YouTube','Coller le lien de la vidéo'],['Code','Avec langue et nom de fichier'],['Tableau','Lignes et colonnes, chiffres alignés'],['Citation','Courte, avec source ou mise en avant'],['Encadré','À retenir ou Attention'],['Chiffre clé','Un grand chiffre et sa phrase'],['Formule','Sur sa ligne, numérotée'],['Fichier','Un PDF à télécharger'],['Renvoi','Vers un projet ou un modèle du site'],['Séparateur','Une courte ligne de cote']];
+const INS=[['Image','Colonne, large ou pleine page, avec légende'],['Paire d’images','Deux images côte à côte'],['Vidéo','Coller un lien YouTube ou TikTok'],['Code','Avec langue et nom de fichier'],['Tableau','Lignes et colonnes, chiffres alignés'],['Citation','Courte, avec source ou mise en avant'],['Encadré','À retenir ou Attention'],['Chiffre clé','Un grand chiffre et sa phrase'],['Formule','En LaTeX, sur sa ligne, numérotée'],['Fichier','Un PDF à télécharger'],['Renvoi','Vers un projet ou un modèle du site'],['Séparateur','Une courte ligne de cote']];
 S['admin-editeur']={sheet:'Admin · Éditeur',admin:1,html:()=>adm('admin-nouvelle','Nouvel article','Brouillon enregistré automatiquement à 11 h 42','<a class="btn ghost sm" href="#article">Voir la page</a><button class="btn sm" id="pub">Publier</button>',`
 <div class="auto" id="auto"><h3>Publié. Le site s’est mis à jour tout seul :</h3><ul><li>La page <a href="#article">/contenus/meilleur-modele</a> existe, avec le gabarit Article.</li><li>Il apparaît dans les <a href="#contenus">contenus</a>, sur l’<a href="#accueil">accueil</a> et sur la <a href="#domaine-datascience">page DataScience</a>.</li><li>LinkedIn montre sa couverture quand on partage le lien.</li><li>La <a href="#recherche">recherche</a> l’inclut.</li></ul></div>
 <div class="ed">
