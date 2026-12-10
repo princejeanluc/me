@@ -1,7 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
+import 'katex/dist/katex.min.css';
 import PageHead from '../../components/PageHead.astro';
-import { projetsPublies } from '../../lib/contenu';
+import { projetsPublies, trouverRenvoi } from '../../lib/contenu';
 import { rendreMarkdown } from '../../lib/markdown';
 import { DOMAINES } from '../../data/domaines';
 import Commentaires from '../../components/Commentaires.astro';
@@ -14,7 +15,7 @@ const i = projets.findIndex((p) => p.id === Astro.params.id);
 if (i < 0) return new Response(null, { status: 404 });
 const projet = projets[i];
 const suivant = projets[(i + 1) % projets.length];
-const { html, headings } = rendreMarkdown(projet.body);
+const { html, headings } = rendreMarkdown(projet.body, { trouverRenvoi });
 const sommaire = headings.filter((h) => h.depth === 2);
 const slug = (nom: string) => DOMAINES.find((d) => d.nom === nom)?.slug;
 const ip = ipClient(Astro.request, Astro.clientAddress);
