@@ -194,7 +194,7 @@ S.article={sheet:'Article',html:()=>`<section class="ph1"><div class="wrap"><div
  <div class="cov"><img src="assets/trace-decoupage.svg" alt=""></div></div></section>
 <section class="band" style="padding-top:48px"><div class="wrap art3">
  <nav class="toc" aria-label="Sommaire"><span class="lab">Sommaire</span>${[['a1','Le modèle n’était pas le problème'],['a2','Ce que j’ai changé'],['a3','En vidéo'],['a4','Les résultats']].map(([id,t],i)=>`<a href="#${id}" data-to="${id}" class="${i?'':'on'}">${t}</a>`).join('')}<div class="share"><span class="lab">Partager</span><a class="voir" href="https://www.linkedin.com/">Sur LinkedIn</a></div></nav>
- <div><div class="tocm"><span><span>Sommaire · </span>Le modèle n’était pas le problème</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1 L6 6 L11 1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div><article class="corps">
+ <div><details class="tocm-d"><summary class="tocm"><span><span>Sommaire · </span><span class="tocm-t">Le modèle n’était pas le problème</span></span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1 L6 6 L11 1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></summary><nav aria-label="Sommaire de l’article">${[['a1','Le modèle n’était pas le problème'],['a2','Ce que j’ai changé'],['a3','En vidéo'],['a4','Les résultats']].map(([id,t])=>`<a href="#${id}">${t}</a>`).join('')}</nav></details><article class="corps">
   <p class="lead">Il y a deux ans, j’ai livré un modèle de prévision des ventes avec une erreur moyenne de <b>6 %</b> sur le jeu de test. Trois semaines après sa mise en production, l’équipe commerciale avait cessé de l’utiliser.</p>
   <p>Ce texte raconte ce que j’ai compris en cherchant pourquoi : ce n’était pas une question de précision.</p>
   <h2 id="a1">Le modèle n’était pas le problème</h2>
@@ -239,6 +239,7 @@ bornes = {}
  </article>
  <div style="max-width:948px">
  <section class="suite"><div><small>La suite</small><h3>Le projet complet, avec le tableau de bord</h3><p>Problème, démarche, solution et résultat, en détail.</p></div><a class="btn" href="#projet-posa">Voir le projet Posa</a></section>
+ <section class="lire"><h2>À lire ensuite</h2><div>${ART.slice(1,3).map(a=>`<a href="#article"><b>${esc(a.t)}</b><small>${a.k} · ${a.m}</small></a>`).join('')}</div></section>
  <div class="react" id="re">${[['Utile',24],['À creuser',7],['Je ne suis pas d’accord',2]].map(([l,n])=>`<button aria-pressed="false" data-n="${n}">${l} · <span>${n}</span></button>`).join('')}</div>
  <section class="cmt"><h3 style="font-size:24px;margin-bottom:8px">Votre point de vue</h3>
   <div id="cms"><div class="c"><b>Awa K.</b><small>il y a 2 jours</small><p>Très juste sur la décision d’abord. Comment gérez-vous les cas où le décideur ne sait pas lui-même ?</p></div></div>
