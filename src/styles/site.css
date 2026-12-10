@@ -583,6 +583,21 @@ h1,h2,h3,h4{font-family:var(--sans);font-weight:500;letter-spacing:-.02em;line-h
 .corps .katex{font-size:1.05em}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
+/* admin : choix du type (écran « Nouvelle page ») */
+.choix{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.ch{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line2);text-decoration:none;color:var(--ink)}
+.ch:hover,.ch:focus-visible{border-color:var(--navy)}
+.ch .im{aspect-ratio:16/9;background:var(--paper);border-bottom:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+.ch .im img{max-height:85%;width:auto;mix-blend-mode:multiply}
+.ch>div:nth-child(2){padding:20px 22px 8px;flex:1}
+.ch h3{font-size:26px;margin-bottom:8px}
+.ch p{margin:0 0 12px;font:18px/1.45 var(--serif)}
+.ch small{font:500 13px var(--sans);color:#5b6a80}
+.ch .voir{margin:8px 22px 20px;align-self:start}
+.form-type{display:grid;gap:6px;font:500 14px var(--sans);color:var(--navy)}
+.form-type p{margin:0;display:flex;align-items:center;gap:16px;min-height:44px;font:500 16px var(--sans)}
+.form-type a{color:var(--orchid-ink);font-size:14px;display:inline-flex;align-items:center;min-height:44px}
+
 /* ---------- réactif (conteneur) ---------- */
 @container site (max-width:980px){
   .nav{display:none}
@@ -716,4 +731,8 @@ h1,h2,h3,h4{font-family:var(--sans);font-weight:500;letter-spacing:-.02em;line-h
 
 @container site (max-width:700px){
   .vid .ecran .vt,.vtk .ecran .vt{left:14px;top:14px;right:76px;font-size:18px}
+}
+
+@container site (max-width:980px){
+  .choix{grid-template-columns:minmax(0,1fr)}
 }
