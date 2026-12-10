@@ -5,7 +5,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 ENV ASTRO_TELEMETRY_DISABLED=1
-RUN npm run build && npm prune --omit=dev
+RUN npm run build && npm test && npm prune --omit=dev
 
 # --- exécution ---
 FROM node:22.23.5-alpine
