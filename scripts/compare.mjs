@@ -6,7 +6,7 @@ import { chromium } from '@playwright/test';
 import { PNG } from 'pngjs';
 import pixelmatch from 'pixelmatch';
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomBytes, scryptSync } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,6 +17,7 @@ const ECRANS = {
   accueil: '/',
   projets: '/projets',
   'projet-posa': '/projets/posa',
+  article: '/contenus/planche-article',
   modeles: '/modeles',
   contenus: '/contenus',
   demarche: '/demarche',
@@ -55,6 +56,14 @@ if (!base) {
   for (let i = 0; i < 50; i++) {
     try { await fetch(base); break; } catch { await new Promise((r) => setTimeout(r, 200)); }
   }
+  // Article de la planche (écran « article ») : ajouté seulement dans cette base jetable, jamais dans le contenu initial.
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(join(env.DATA_DIR, 'site.db'));
+  const donnees = { titre: 'Pourquoi mon meilleur modèle n’a jamais servi', chapo: 'Une erreur moyenne de 6 %, et pourtant personne ne l’utilisait. Ce que la mise en production m’a appris sur la confiance.',
+    date: '2026-12-08', type: 'Article', duree: '6 min', domaine: 'DataScience', tags: ['Prévision', 'LightGBM'], commentaires: true };
+  db.prepare("INSERT INTO pages (type, slug, titre, statut, donnees, corps) VALUES ('article', 'planche-article', ?, 'publie', ?, ?)")
+    .run(donnees.titre, JSON.stringify(donnees), readFileSync(resolve('scripts/comparaison/article-planche.md'), 'utf8'));
+  db.close();
 }
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
@@ -94,7 +103,6 @@ for (const nom of choix) {
     await capture(page, `${maquette}#${nom}`, fm, true);
     await capture(page, base + chemin, fs, false);
     await page.close();
-    const { readFileSync } = await import('node:fs');
     const a = PNG.sync.read(readFileSync(fm)), b = PNG.sync.read(readFileSync(fs));
     const width = Math.min(a.width, b.width), height = Math.min(a.height, b.height);
     const crop = (img) => { const c = new PNG({ width, height }); PNG.bitblt(img, c, 0, 0, width, height, 0, 0); return c; };

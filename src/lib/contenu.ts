@@ -1,5 +1,6 @@
 import { getDb } from './db';
 import { SCHEMAS, type Article, type Modele, type Projet, type TypePage } from './schemas';
+import type { Renvoi } from './markdown';
 
 // Accès au contenu publié. Les objets gardent la forme { id, data, body } des anciennes
 // collections Astro, pour que les gabarits de page restent inchangés.
@@ -30,4 +31,22 @@ export function articlesPublies(): Entree<Article>[] {
 }
 export function modeles(): Entree<Modele>[] {
   return publies<Modele>('modele').sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// Bloc ::renvoi{page="projets/posa"} d'un article : la page citée, si elle est publiée.
+export function trouverRenvoi(page: string): Renvoi | null {
+  const [rubrique, slug] = page.split('/');
+  if (rubrique === 'projets') {
+    const p = projetsPublies().find((x) => x.id === slug);
+    return p ? { href: `/projets/${p.id}`, genre: 'Projet', titre: p.data.titre, texte: p.data.resume, image: p.data.couverture } : null;
+  }
+  if (rubrique === 'contenus') {
+    const a = articlesPublies().find((x) => x.id === slug);
+    return a ? { href: `/contenus/${a.id}`, genre: 'Article', titre: a.data.titre, texte: a.data.chapo } : null;
+  }
+  if (rubrique === 'modeles') {
+    const m = modeles().find((x) => x.id === slug);
+    return m ? { href: `/modeles#${m.id}`, genre: 'Modèle', titre: m.data.titre, texte: m.data.utilite } : null;
+  }
+  return null;
 }

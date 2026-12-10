@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { articlesPublies, fmtDate } from '../../lib/contenu';
+import 'katex/dist/katex.min.css';
+import { articlesPublies, fmtDate, trouverRenvoi } from '../../lib/contenu';
 import { rendreMarkdown } from '../../lib/markdown';
 import { DOMAINES } from '../../data/domaines';
 import Commentaires from '../../components/Commentaires.astro';
@@ -12,7 +13,7 @@ const tous = articlesPublies().filter((a) => a.data.type === 'Article');
 const article = tous.find((a) => a.id === Astro.params.id);
 if (!article) return new Response(null, { status: 404 });
 const autres = tous.filter((x) => x.id !== article.id).slice(0, 2);
-const { html, headings } = rendreMarkdown(article.body);
+const { html, headings } = rendreMarkdown(article.body, { trouverRenvoi });
 const sommaire = headings.filter((h) => h.depth === 2);
 const dom = DOMAINES.find((d) => d.nom === article.data.domaine)!;
 const url = new URL(Astro.url.pathname, Astro.site).href;
@@ -61,12 +62,17 @@ if (Astro.request.method === 'POST' && ouverts) {
   const liens = [...document.querySelectorAll<HTMLAnchorElement>('.art3 .toc a[href^="#"]')];
   const titres = liens.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))).filter(Boolean) as HTMLElement[];
   const courant = document.querySelector<HTMLElement>('.tocm-t');
-  const io = new IntersectionObserver((es) => es.forEach((e) => {
-    if (!e.isIntersecting) return;
-    liens.forEach((a) => a.classList.toggle('on', a.hash === '#' + e.target.id));
-    if (courant) courant.textContent = e.target.textContent;
-  }), { rootMargin: '-140px 0px -60% 0px' });
-  titres.forEach((t) => io.observe(t));
+  // Intertitre en cours : le dernier passé sous le haut de l'écran (le premier tant qu'aucun ne l'est), recalculé au défilement.
+  let attente = false;
+  const suivre = () => {
+    attente = false;
+    const t = titres.filter((h) => h.getBoundingClientRect().top < 160).pop() ?? titres[0];
+    if (!t) return;
+    liens.forEach((a) => a.classList.toggle('on', a.hash === '#' + t.id));
+    if (courant) courant.textContent = t.textContent;
+  };
+  addEventListener('scroll', () => { if (!attente) { attente = true; requestAnimationFrame(suivre); } }, { passive: true });
+  suivre();
   const repli = document.querySelector<HTMLDetailsElement>('.tocm-d');
   repli?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { repli.open = false; }));
 </script>
