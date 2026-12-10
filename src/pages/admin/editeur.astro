@@ -13,7 +13,9 @@ import {
 export const prerender = false;
 
 const q = Astro.url.searchParams;
-let type: TypePage = estType(q.get('type')) ? (q.get('type') as TypePage) : 'projet';
+// Sans type, on ne devine pas : retour au choix du type (écran « Nouvelle page »).
+if (!estType(q.get('type'))) return Astro.redirect('/admin/nouvelle', 303);
+let type = q.get('type') as TypePage;
 let slugCourant = q.get('slug') ?? '';
 let page = slugCourant ? lirePage(type, slugCourant) : null;
 if (slugCourant && !page) return Astro.redirect('/admin/pages', 303);
@@ -84,7 +86,7 @@ const projets = listerPages().filter((p) => p.type === 'projet').map((p) => p.ti
 const suggestions = compterTags().map((t) => t.nom);
 const domaineTags = new Set(DOMAINES.map((x) => x.nom));
 ---
-<Admin titre={nouveau ? `Nouveau ${libelle.toLowerCase()}` : d.titre || page!.titre} sousTitre={sousTitre} courant={nouveau ? '/admin/editeur' : '/admin/pages'}>
+<Admin titre={nouveau ? `${type === "article" ? "Nouvel" : "Nouveau"} ${libelle.toLowerCase()}` : d.titre || page!.titre} sousTitre={sousTitre} courant={nouveau ? '/admin/nouvelle' : '/admin/pages'}>
   <Fragment slot="actions">
     {type !== 'modele' && <button type="button" class="btn ghost sm" id="apercu" aria-pressed="false">Aperçu</button>}
     {enLigne && <a class="btn ghost sm" href={enLigne} target="_blank" rel="noopener">Voir en ligne</a>}
@@ -111,9 +113,7 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
     <form class="form" id="ed" method="post" action={`/admin/editeur?type=${type}${page ? `&slug=${page.slug}` : ''}`}>
       <label for="et">Titre<input id="et" name="titre" value={d.titre ?? ''} required /></label>
       <div class="row2">
-        <label for="ety">Type de page<select id="ety" disabled={!nouveau} data-type>
-          {(Object.keys(LIBELLES) as TypePage[]).map((t) => <option value={t} selected={t === type}>{LIBELLES[t]}</option>)}
-        </select></label>
+        <div class="form-type"><span>Type de page</span><p><b>{libelle}</b>{nouveau && <a href="/admin/nouvelle">Changer de type</a>}</p></div>
         <label for="es">Adresse<input id="es" name="slug" value={slugSaisi} placeholder={`${type === 'modele' ? 'identifiant' : ADRESSES[type] + '…'} (créée depuis le titre si vide)`} /></label>
       </div>
 
@@ -223,10 +223,6 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
   window.addEventListener('beforeunload', (e) => { if (modifie) e.preventDefault(); });
 
   // Type de page (nouvelle page uniquement) : recharge le gabarit correspondant.
-  $<HTMLSelectElement>('[data-type]')?.addEventListener('change', (e) => {
-    location.href = `/admin/editeur?type=${(e.target as HTMLSelectElement).value}`;
-  });
-
   // --- tags en pastilles ---
   const zone = $<HTMLDivElement>('#tg')!, saisie = $<HTMLInputElement>('#tgi')!, valeur = $<HTMLInputElement>('#tgv')!;
   const domaines: string[] = JSON.parse(zone.dataset.domaines!);
