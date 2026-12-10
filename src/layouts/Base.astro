@@ -54,5 +54,14 @@ const fullTitle = titre ? `${titre} · ${SITE.nom}` : `${SITE.nom} · ${SITE.tit
         </>
       )}
     </div>
+    <script>
+      // Bouton « Copier » des blocs de code.
+      document.querySelectorAll<HTMLButtonElement>('[data-copier]').forEach((b) => b.addEventListener('click', async () => {
+        const code = b.closest('.codeb')?.querySelector('pre')?.innerText ?? '';
+        try { await navigator.clipboard.writeText(code); b.textContent = 'Copié'; b.classList.add('ok'); }
+        catch { b.textContent = 'Copie impossible'; }
+        setTimeout(() => { b.textContent = 'Copier'; b.classList.remove('ok'); }, 2000);
+      }));
+    </script>
   </body>
 </html>

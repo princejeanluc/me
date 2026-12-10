@@ -3,7 +3,6 @@ import Base from '../../layouts/Base.astro';
 import { articlesPublies, fmtDate } from '../../lib/contenu';
 import { rendreMarkdown } from '../../lib/markdown';
 import { DOMAINES } from '../../data/domaines';
-import { SITE } from '../../data/site';
 import Commentaires from '../../components/Commentaires.astro';
 import { deposerCommentaire } from '../../lib/commentaires';
 import { ipClient } from '../../lib/auth';
@@ -13,7 +12,8 @@ const tous = articlesPublies().filter((a) => a.data.type === 'Article');
 const article = tous.find((a) => a.id === Astro.params.id);
 if (!article) return new Response(null, { status: 404 });
 const autres = tous.filter((x) => x.id !== article.id).slice(0, 2);
-const { html } = rendreMarkdown(article.body);
+const { html, headings } = rendreMarkdown(article.body);
+const sommaire = headings.filter((h) => h.depth === 2);
 const dom = DOMAINES.find((d) => d.nom === article.data.domaine)!;
 const url = new URL(Astro.url.pathname, Astro.site).href;
 const ip = ipClient(Astro.request, Astro.clientAddress);
@@ -29,17 +29,44 @@ if (Astro.request.method === 'POST' && ouverts) {
   <section class="ph1"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div>
     <div class="crumb"><a href="/contenus">Contenus</a> / Article · {article.data.domaine}</div>
     <h1>{article.data.titre}</h1><p>{article.data.chapo}</p>
-    <p class="note" style="margin-top:16px">{fmtDate.format(article.data.date)} · {article.data.duree} de lecture</p>
+    <div class="meta"><span>{fmtDate.format(article.data.date)} · {article.data.duree} de lecture</span><a class="tag o" href={`/domaines/${dom.slug}`}>{dom.nom}</a>{article.data.tags.map((t) => <span class="tag">{t}</span>)}</div>
   </div></div></section>
-  <section class="band" style="padding-top:48px"><div class="wrap art">
-    <div class="prose"><Fragment set:html={html} />
-      <Commentaires type="article" slug={article.id} ip={ip} envoi={envoi} ouverts={ouverts} reactions />
+  <section class="band" style="padding-top:48px"><div class="wrap art3">
+    <nav class="toc" aria-label="Sommaire">
+      {sommaire.length > 0 && <span class="lab">Sommaire</span>}
+      {sommaire.map((h, i) => <a href={`#${h.slug}`} class:list={{ on: i === 0 }}>{h.text}</a>)}
+      <div class="share"><span class="lab">Partager</span><a class="voir" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>Sur LinkedIn</a></div>
+    </nav>
+    <div>
+      {sommaire.length > 1 && (
+        <details class="tocm-d">
+          <summary class="tocm"><span><span>Sommaire · </span><span class="tocm-t">{sommaire[0].text}</span></span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1 L6 6 L11 1" fill="none" stroke="currentColor" stroke-width="1.5" /></svg></summary>
+          <nav aria-label="Sommaire de l’article">{sommaire.map((h) => <a href={`#${h.slug}`}>{h.text}</a>)}</nav>
+        </details>
+      )}
+      <article class="corps"><Fragment set:html={html} /></article>
+      <div style="max-width:948px">
+        {autres.length > 0 && (
+          <section class="lire"><h2>À lire ensuite</h2>
+            <div>{autres.map((a) => <a href={`/contenus/${a.id}`}><b>{a.data.titre}</b><small>Article · {a.data.duree}</small></a>)}</div>
+          </section>
+        )}
+        <Commentaires type="article" slug={article.id} ip={ip} envoi={envoi} ouverts={ouverts} reactions />
+      </div>
     </div>
-    <aside>
-      <section><h5>Domaine</h5><a class="tag o" href={`/domaines/${dom.slug}`}>{dom.nom}</a></section>
-      <section><h5>Partager</h5><a class="voir" href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>Sur LinkedIn</a></section>
-      {autres.length > 0 && <section><h5>À lire ensuite</h5>{autres.map((a) => <p style="margin:0 0 12px"><a href={`/contenus/${a.id}`} style="font:500 16px var(--sans);color:var(--navy)">{a.data.titre}</a></p>)}</section>}
-      <section><h5>Me suivre</h5><a class="voir" href={SITE.reseaux.linkedin}>LinkedIn</a></section>
-    </aside>
   </div></section>
 </Base>
+<script>
+  // Le sommaire suit la lecture ; sur téléphone, il affiche l'intertitre en cours et se replie après un choix.
+  const liens = [...document.querySelectorAll<HTMLAnchorElement>('.art3 .toc a[href^="#"]')];
+  const titres = liens.map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))).filter(Boolean) as HTMLElement[];
+  const courant = document.querySelector<HTMLElement>('.tocm-t');
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (!e.isIntersecting) return;
+    liens.forEach((a) => a.classList.toggle('on', a.hash === '#' + e.target.id));
+    if (courant) courant.textContent = e.target.textContent;
+  }), { rootMargin: '-140px 0px -60% 0px' });
+  titres.forEach((t) => io.observe(t));
+  const repli = document.querySelector<HTMLDetailsElement>('.tocm-d');
+  repli?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { repli.open = false; }));
+</script>
