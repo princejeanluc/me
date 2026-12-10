@@ -12,7 +12,7 @@ const supprime = Astro.url.searchParams.get('supprime');
 const tagsDe = (d: Record<string, any>) => [...(d.domaines ?? []), ...(d.domaine ? [d.domaine] : []), ...(d.tags ?? [])].join(', ');
 ---
 <Admin titre="Pages" sousTitre={`${pages.length} pages · ${publiees} publiées`} courant="/admin/pages">
-  <a slot="actions" class="btn sm" href="/admin/editeur">Nouvelle page</a>
+  <a slot="actions" class="btn sm" href="/admin/nouvelle">Nouvelle page</a>
   {supprime && <div class="auto on" role="status"><h3>« {supprime} » a été supprimé.</h3></div>}
   <div class="filters" style="border:0;padding-top:0" data-filtres-admin>
     <button type="button" class="chip" aria-pressed="true" data-t="">Toutes</button>

@@ -1,0 +1,24 @@
+---
+// Choix du type avant d'écrire (maquette : écran « Admin · Nouvelle page »).
+import Admin from '../../layouts/Admin.astro';
+
+export const prerender = false;
+
+const TYPES = [
+  { type: 'article', titre: 'Article', texte: 'Un texte libre : idée, méthode, retour d’expérience. Images, vidéo, code, tableaux, encadrés.', champs: 'Titre · chapô · corps libre', image: '/images/articles.webp' },
+  { type: 'projet', titre: 'Projet', texte: 'Une étude de cas guidée, avec la même structure pour tous les projets.', champs: 'Problème · démarche · solution · résultat · ce que j’ai appris', image: '/images/iso.webp' },
+  { type: 'modele', titre: 'Modèle', texte: 'Une fiche courte dans le catalogue des modèles, reliée à un projet.', champs: 'Utilité · type de besoin · projet lié', image: '/images/reseau.webp' },
+];
+---
+<Admin titre="Nouvelle page" sousTitre="Choisissez d’abord ce que vous publiez : l’éditeur s’ouvre sur le bon gabarit." courant="/admin/nouvelle">
+  <div class="choix">
+    {TYPES.map((t) => (
+      <a class="ch" href={`/admin/editeur?type=${t.type}`}>
+        <div class="im"><img src={t.image} alt="" /></div>
+        <div><h3>{t.titre}</h3><p>{t.texte}</p><small>{t.champs}</small></div>
+        <span class="voir">Commencer</span>
+      </a>
+    ))}
+  </div>
+  <p class="note" style="margin-top:16px">Une vidéo YouTube ou TikTok seule : choisir Article, puis le format « Vidéo » dans le panneau de droite.</p>
+</Admin>

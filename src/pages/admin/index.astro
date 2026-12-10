@@ -16,7 +16,7 @@ const max = (b: { valeur: number }[]) => Math.max(1, ...b.map((x) => x.valeur));
 <Admin titre="Tableau de bord" sousTitre={sousTitre} courant="/admin">
   <Fragment slot="actions">
     <form method="get" id="per"><select class="chip" name="periode" aria-label="Période">{Object.entries(PERIODES).map(([k, v]) => <option value={k} selected={k === periode}>{v.label}</option>)}</select><noscript><button class="btn ghost sm">Afficher</button></noscript></form>
-    <a class="btn sm" href="/admin/editeur">Nouvelle page</a>
+    <a class="btn sm" href="/admin/nouvelle">Nouvelle page</a>
   </Fragment>
   <div class="kpis">{s.kpis.map((k) => <div><small>{k.label}</small><b>{k.valeur}</b>{k.evolution && <em class:list={{ dn: k.evolution.baisse }}>{k.evolution.texte}</em>}</div>)}</div>
   <div class="g2">
