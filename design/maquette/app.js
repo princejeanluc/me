@@ -189,18 +189,62 @@ S.contenus={sheet:'Contenus',html:()=>pageHead('<a href="#accueil">Accueil</a> /
  <div class="panel"><h3>Suivre ailleurs</h3><ul class="list" style="border:0">${[['YouTube : JLN',ico.yt],['TikTok : JLN',ico.tt],['LinkedIn',ico.li]].map(([l,i])=>`<li><a href="https://www.linkedin.com/" style="grid-template-columns:28px 1fr"><span class="contact" style="border:0;display:block">${i}</span><h4>${l}</h4></a></li>`).join('')}</ul></div></div>
 </div></section>`};
 
-S.article={sheet:'Article',html:()=>`<section class="ph1"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div><div class="crumb"><a href="#contenus">Contenus</a> / Article · DataScience</div><h1>Un modèle exact peut être inutile</h1><p>Pourquoi la précision ne suffit pas quand personne ne sait quoi faire du résultat.</p><p class="note" style="margin-top:16px">12 nov. 2026 · 6 min de lecture · Article d’exemple</p></div></div></section>
-<section class="band" style="padding-top:48px"><div class="wrap art">
- <div class="prose"><p>Un modèle à 97 % de précision peut ne servir à rien. Il répond parfois à une question que personne ne se pose, ou il produit un chiffre que personne ne sait transformer en action.</p>
- <h2>Partir de la décision, pas de la donnée</h2><p>Avant d’ouvrir un notebook, je demande quelle décision le modèle doit éclairer, qui la prend, et ce qui change pour cette personne si la prévision est juste ou fausse.</p>
- <blockquote>Un résultat lisible vaut mieux qu’un résultat exact que personne ne lit.</blockquote>
- <h2>Rendre le risque visible</h2><p>Dans Posa, la valeur n’était pas la prévision elle-même mais l’explication qui l’accompagne : pourquoi le marché est dangereux aujourd’hui, en une phrase.</p>
+S.article={sheet:'Article',html:()=>`<section class="ph1"><div class="wrap"><div><div class="crumb"><a href="#contenus">Contenus</a> / Article · DataScience</div><h1>Pourquoi mon meilleur modèle n’a jamais <span style="color:var(--orchid)">servi</span></h1><p>Une erreur moyenne de 6 %, et pourtant personne ne l’utilisait. Ce que la mise en production m’a appris sur la confiance.</p>
+ <div class="meta"><span>08 déc. 2026 · 6 min de lecture</span><a class="tag o" href="#domaine-datascience">DataScience</a><span class="tag">Prévision</span><span class="tag">LightGBM</span></div></div>
+ <div class="cov"><img src="assets/trace-decoupage.svg" alt=""></div></div></section>
+<section class="band" style="padding-top:48px"><div class="wrap art3">
+ <nav class="toc" aria-label="Sommaire"><span class="lab">Sommaire</span>${[['a1','Le modèle n’était pas le problème'],['a2','Ce que j’ai changé'],['a3','En vidéo'],['a4','Les résultats']].map(([id,t],i)=>`<a href="#${id}" data-to="${id}" class="${i?'':'on'}">${t}</a>`).join('')}<div class="share"><span class="lab">Partager</span><a class="voir" href="https://www.linkedin.com/">Sur LinkedIn</a></div></nav>
+ <div><div class="tocm"><span><span>Sommaire · </span>Le modèle n’était pas le problème</span><svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1 L6 6 L11 1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div><article class="corps">
+  <p class="lead">Il y a deux ans, j’ai livré un modèle de prévision des ventes avec une erreur moyenne de <b>6 %</b> sur le jeu de test. Trois semaines après sa mise en production, l’équipe commerciale avait cessé de l’utiliser.</p>
+  <p>Ce texte raconte ce que j’ai compris en cherchant pourquoi : ce n’était pas une question de précision.</p>
+  <h2 id="a1">Le modèle n’était pas le problème</h2>
+  <p>Sur le papier, tout allait bien : validation croisée <b>dans le temps</b>, variables calendaires, effet des promotions. Mais le tableau de bord affichait un seul chiffre par semaine, calculé par <code>predict()</code>, sans marge d’erreur<sup class="appel"><a href="#n1" id="r1" aria-label="Note 1">1</a></sup>.</p>
+  <aside class="mg note-m" aria-hidden="true"><b>1</b>La fonction donne la médiane attendue, pas la plage où la vente a des chances de tomber.</aside>
+  <p>Le premier mois où la réalité s’est écartée de 15 %, la confiance s’est effondrée. La méthode est décrite dans la <a href="#">documentation de LightGBM ↗</a>.</p>
+  <blockquote>Un modèle qu’on ne comprend pas est un modèle qu’on n’utilise pas.</blockquote>
+  <h2 id="a2">Ce que j’ai changé</h2>
+  <p>Trois décisions, prises avec les commerciaux et pas pour eux :</p>
+  <ol><li>Afficher un <b>intervalle</b> plutôt qu’un chiffre unique.</li><li>Expliquer chaque écart de plus de 10 % en une phrase.</li><li>Mettre à jour la prévision chaque lundi, pas chaque jour.</li></ol>
+  <figure class="l"><div class="fig-c"><img src="assets/reseau.webp" alt="Chaîne de prévision : sources de données reliées jusqu’au tableau de bord"></div><figcaption class="cap"><b>Fig. 1</b><span>La chaîne de prévision, de l’extraction des ventes au tableau de bord.</span></figcaption></figure>
+  <h3>Le code de l’intervalle</h3>
+  <p>L’intervalle vient des quantiles de la régression, calculés avec <code>lightgbm</code> :</p>
+  <figure class="l"><div class="codeb"><div class="hdc"><span>intervalle.py</span><span>Python</span><button type="button">Copier</button></div><pre><span class="k">import</span> lightgbm <span class="k">as</span> lgb
+
+bornes = {}
+<span class="k">for</span> q <span class="k">in</span> (0.1, 0.5, 0.9):   <span class="c"># bas, médiane, haut</span>
+    m = lgb.LGBMRegressor(objective=<span class="s">"quantile"</span>, alpha=q)
+    m.fit(X_train, y_train)
+    bornes[q] = m.predict(X_test)</pre></div><figcaption class="cap"><b>Code 1</b><span>Un modèle par quantile ; l’intervalle va de la borne 10 % à la borne 90 %.</span></figcaption></figure>
+  <div class="formule"><span>MAPE = 100 / n · Σ | (y<sub>t</sub> − ŷ<sub>t</sub>) / y<sub>t</sub> |</span><small>(1)</small></div>
+  <aside class="enc attention"><div class="hach"></div><div><span class="lb">Attention</span><p>Un découpage au hasard mélange passé et futur : le score paraît bon, il ne vaut rien en production.</p></div></aside>
+  <h2 id="a3">En vidéo</h2>
+  <p>J’ai refait la démarche pas à pas, sur un autre jeu de données, dans cet épisode :</p>
+  <figure class="l vid"><div class="ecran"><img src="assets/youtube-miniature-tuto.webp" alt=""><button type="button" class="lire" aria-label="Lire la vidéo : Prévoir le risque crypto en Python"><svg viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2 L24 15 L3 28 Z"/></svg></button></div>
+   <div class="vcart"><div>${logo('#FCECDE')}</div><div class="gr"><small>Data en pratique · Épisode 04</small>Prévoir le risque crypto en Python</div><div><small>Durée</small>[durée]</div><a class="yt" href="https://www.youtube.com/">Sur YouTube ↗</a></div>
+   <figcaption class="cap"><b>Vidéo</b><span>Elle se charge depuis YouTube au moment où vous cliquez.</span></figcaption></figure>
+  <p>Et la version courte, en format vertical :</p>
+  <figure class="l vtk"><div class="ecran"><img src="assets/portrait.webp" alt=""><button type="button" class="lire" aria-label="Lire la vidéo TikTok : l’intervalle en 60 secondes"><svg viewBox="0 0 26 30" aria-hidden="true"><path d="M3 2 L24 15 L3 28 Z"/></svg></button></div>
+   <div class="vcart v"><div>${logo('#FCECDE')}</div><div><small>Vidéo TikTok · JLN</small>L’intervalle de prévision en 60 secondes</div><div><small>Durée</small>[durée]</div><a href="https://www.tiktok.com/">Sur TikTok ↗</a></div>
+   <figcaption class="cap"><b>Vidéo</b><span>Format vertical : le lecteur garde la largeur d’un téléphone.</span></figcaption></figure>
+  <h2 id="a4">Les résultats, six mois après</h2>
+  <div class="chiffres"><div><b>× 4,7</b><span class="dim"></span><span>utilisateurs actifs par semaine.</span></div><div><b>+1 pt</b><span class="dim"></span><span>d’erreur moyenne, acceptée.</span></div></div>
+  <figure class="l"><div class="tart"><table><thead><tr><th scope="col" style="width:52%">Indicateur</th><th scope="col" class="n">Avant</th><th scope="col" class="n hl">Après</th></tr></thead><tbody>
+   <tr><th scope="row">Utilisateurs actifs par semaine</th><td class="n">3</td><td class="n hl">14</td></tr><tr><th scope="row">Écart moyen (MAPE)</th><td class="n">6 %</td><td class="n hl">7 %</td></tr><tr><th scope="row">Demandes d’explication</th><td class="n">22</td><td class="n hl">4</td></tr></tbody></table></div><figcaption class="cap"><b>Tableau 1</b><span>Chiffres d’exemple.</span></figcaption></figure>
+  <figure class="exergue"><div class="hach"></div><div><blockquote>Le modèle est un peu moins précis, et <em>beaucoup</em> plus utilisé.</blockquote><div class="dim" style="width:180px"></div></div></figure>
+  <aside class="enc retenir"><span class="lb">À retenir</span><p>Avant d’optimiser l’erreur, demander qui lit le chiffre et ce qu’il en fait.</p></aside>
+  <div class="fichier"><svg viewBox="0 0 28 34" aria-hidden="true"><path d="M1 1 H19 L27 9 V33 H1 Z M19 1 V9 H27" fill="none" stroke="#0B1F3A" stroke-width="1.5"/><path d="M7 17 H21 M7 22 H21 M7 27 H15" stroke="#CC79CD" stroke-width="1.5"/></svg><div><b>Guide de lecture de l’intervalle</b><small>PDF · [poids]</small></div><a class="btn sm" href="#">Télécharger</a></div>
+  <a class="renvoi" href="#projet-posa"><div class="im"><img src="assets/posa.webp" alt=""></div><div><small>Projet lié</small><b>Posa</b><span>Lire le marché crypto avant de le prévoir.</span><i>Voir le projet →</i></div></a>
+  <div class="sep"><div class="dim"></div></div>
+  <section class="notes" aria-label="Notes"><span>Notes</span><ol><li id="n1">La fonction donne la médiane attendue, pas la plage où la vente a des chances de tomber. <a href="#r1" aria-label="Retour au texte">↩</a></li></ol></section>
+ </article>
+ <div style="max-width:948px">
+ <section class="suite"><div><small>La suite</small><h3>Le projet complet, avec le tableau de bord</h3><p>Problème, démarche, solution et résultat, en détail.</p></div><a class="btn" href="#projet-posa">Voir le projet Posa</a></section>
  <div class="react" id="re">${[['Utile',24],['À creuser',7],['Je ne suis pas d’accord',2]].map(([l,n])=>`<button aria-pressed="false" data-n="${n}">${l} · <span>${n}</span></button>`).join('')}</div>
  <section class="cmt"><h3 style="font-size:24px;margin-bottom:8px">Votre point de vue</h3>
   <div id="cms"><div class="c"><b>Awa K.</b><small>il y a 2 jours</small><p>Très juste sur la décision d’abord. Comment gérez-vous les cas où le décideur ne sait pas lui-même ?</p></div></div>
   <form class="form" id="cmf" style="margin-top:20px"><div class="row2"><label for="cn">Nom<input id="cn" required></label><label for="ce">E-mail (non publié)<input id="ce" type="email" required></label></div><label for="ct">Commentaire<textarea id="ct" required></textarea></label><button class="btn" type="submit" style="justify-self:start">Publier</button><p class="note">Les commentaires sont relus avant publication.</p></form></section>
- </div>
- <aside><section><h5>Domaine</h5><a class="tag o" href="#domaine-datascience">DataScience</a></section><section><h5>Partager</h5><a class="voir" href="https://www.linkedin.com/">Sur LinkedIn</a></section><section><h5>À lire ensuite</h5>${ART.slice(1,3).map(a=>`<p style="margin:0 0 12px"><a href="#article" style="font:500 16px var(--sans);color:var(--navy)">${esc(a.t)}</a></p>`).join('')}</section><section><h5>Lié à</h5><a class="voir" href="#projet-posa">Projet Posa</a></section></aside>
+ <p class="note" style="margin-top:32px">Article d’exemple : textes et chiffres à remplacer. Chaque élément est décrit dans la planche « Éléments d’article ».</p>
+ </div></div>
 </div></section>`};
 
 S.demarche={sheet:'Démarche',html:()=>pageHead('<a href="#accueil">Accueil</a> / Démarche','Comment je réfléchis','Une méthode en trois temps, appliquée à chaque projet, du besoin flou au système qui tourne.','assets/constellation.webp')+`
@@ -271,7 +315,7 @@ S.recherche={sheet:'Recherche',html:()=>pageHead('','Rechercher','Articles, proj
 S.introuvable={sheet:'Erreur 404',html:()=>`<section class="hero"><div class="wrap nf" style="display:block"><h1>404</h1><h2 style="font-size:36px;margin:12px 0 16px">Cette planche n’existe pas.</h2><p style="font-size:20px;max-width:30em">Le lien est peut-être ancien. Repartez d’un endroit connu.</p><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px"><a class="btn" href="#accueil">Accueil</a><a class="btn ghost" href="#recherche">Rechercher</a></div></div></section>`};
 
 /* ---------- administration ---------- */
-const AN=[['admin-tableau','Tableau de bord'],['admin-pages','Pages'],['admin-editeur','Nouvelle page'],['admin-cv','CV'],['admin-taxonomie','Types et tags'],['admin-commentaires','Commentaires']];
+const AN=[['admin-tableau','Tableau de bord'],['admin-pages','Pages'],['admin-nouvelle','Nouvelle page'],['admin-cv','CV'],['admin-taxonomie','Types et tags'],['admin-commentaires','Commentaires']];
 const adm=(cur,title,sub,act,body)=>`<div class="adm"><aside class="side"><a class="brand" href="#admin-tableau" style="padding:0;border:0">${logo('#FCECDE')}<span>Espace privé<small>Prince Jean Luc De Nteppe</small></span></a>${AN.map(([h,l])=>`<a href="#${h}" class="${h===cur?'on':''}">${l}</a>`).join('')}<span class="sp"></span><a href="#accueil">Voir le site</a><a href="#admin-connexion">Se déconnecter</a></aside>
 <main class="main"><div class="top"><div><h1>${title}</h1><p>${sub}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${act||''}</div></div>${body}</main></div>`;
 
@@ -279,28 +323,63 @@ const PAGES=[['Posa','Projet','Publié','DataScience, Dev',1840,'12 nov.'],['Un 
 
 S['admin-connexion']={sheet:'Admin · Connexion',admin:1,html:()=>`<div class="login"><div class="l"><img src="assets/constellation.webp" alt=""></div><div class="r"><form class="form" id="lf"><a class="brand" href="#accueil">${logo()}<span>Espace privé<small>Prince Jean Luc De Nteppe</small></span></a><h1 style="font-size:32px;margin:12px 0 4px">Connexion</h1><label for="lu">E-mail<input id="lu" type="email" value="princejeanluc.denteppe@gmail.com"></label><label for="lp">Mot de passe<input id="lp" type="password" value="motdepasse"></label><button class="btn" type="submit">Se connecter</button><p class="note">Accès réservé au propriétaire. Double authentification recommandée.</p></form></div></div>`};
 
-S['admin-tableau']={sheet:'Admin · Tableau de bord',admin:1,html:()=>adm('admin-tableau','Tableau de bord','30 derniers jours · données fictives','<select class="chip" aria-label="Période"><option>30 jours</option><option>7 jours</option><option>12 mois</option></select><a class="btn sm" href="#admin-editeur">Nouvelle page</a>',`
+S['admin-tableau']={sheet:'Admin · Tableau de bord',admin:1,html:()=>adm('admin-tableau','Tableau de bord','30 derniers jours · données fictives','<select class="chip" aria-label="Période"><option>30 jours</option><option>7 jours</option><option>12 mois</option></select><a class="btn sm" href="#admin-nouvelle">Nouvelle page</a>',`
 <div class="kpis"><div><small>Visiteurs</small><b>3 482</b><em>+18 % vs mois précédent</em></div><div><small>Pages vues</small><b>9 107</b><em>+11 %</em></div><div><small>Lecture moyenne</small><b>2 min 41</b><em class="dn">−6 %</em></div><div><small>Messages reçus</small><b>14</b><em>+5</em></div></div>
 <div class="g2"><div class="panel"><h3>Visiteurs par jour</h3><div class="fig" id="ch"><svg id="chs"></svg></div></div>
 <div class="panel"><h3>Intérêt par domaine</h3><div class="hb">${[['DataScience',3120],['Actuariat',1410],['Dev',1180],['DevOps',890],['UX',540],['Graphisme',310]].map(([n,v],i,a)=>`<div class="r"><span>${n}</span><div class="t"><i style="width:${v/a[0][1]*100}%"></i></div><span class="v">${v.toLocaleString('fr-FR')}</span></div>`).join('')}</div></div></div>
 <div class="g2"><div class="tw"><table class="tbl"><thead><tr><th>Page la plus vue</th><th>Type</th><th class="n">Vues</th><th class="n">Lecture</th></tr></thead><tbody>${PAGES.filter(p=>p[4]).map(p=>`<tr><td><a href="#admin-editeur">${p[0]}</a></td><td>${p[1]}</td><td class="n">${p[4].toLocaleString('fr-FR')}</td><td class="n">${(2+p[4]%3)} min</td></tr>`).join('')}</tbody></table></div>
 <div class="panel"><h3>Provenance</h3><div class="hb">${[['LinkedIn',41],['Recherche',27],['Direct',18],['YouTube',9],['TikTok',5]].map(([n,v])=>`<div class="r"><span>${n}</span><div class="t"><i style="width:${v/41*100}%"></i></div><span class="v">${v} %</span></div>`).join('')}</div></div></div>`)};
 
-S['admin-pages']={sheet:'Admin · Pages',admin:1,html:()=>adm('admin-pages','Pages','6 pages · 4 publiées','<a class="btn sm" href="#admin-editeur">Nouvelle page</a>',`
+S['admin-pages']={sheet:'Admin · Pages',admin:1,html:()=>adm('admin-pages','Pages','6 pages · 4 publiées','<a class="btn sm" href="#admin-nouvelle">Nouvelle page</a>',`
 <div class="filters" style="border:0;padding-top:0">${['Toutes','Projet','Article','Modèle','Média'].map((t,i)=>`<button class="chip" aria-pressed="${i?'false':'true'}">${t}</button>`).join('')}<span class="grow"></span><input class="chip" style="min-width:200px;font-weight:400" placeholder="Filtrer par titre" aria-label="Filtrer"></div>
 <div class="tw"><table class="tbl"><thead><tr><th>Titre</th><th>Type</th><th>Statut</th><th>Tags</th><th class="n">Vues</th><th>Modifiée</th><th></th></tr></thead><tbody>${PAGES.map(p=>`<tr><td><a href="#admin-editeur">${p[0]}</a></td><td>${p[1]}</td><td><span class="st ${p[2]==='Publié'?'p':p[2]==='Brouillon'?'b':'w'}">${p[2]}</span></td><td>${p[3]}</td><td class="n">${p[4]?p[4].toLocaleString('fr-FR'):'—'}</td><td>${p[5]}</td><td><a href="#admin-editeur">Modifier</a></td></tr>`).join('')}</tbody></table></div>`)};
 
-S['admin-editeur']={sheet:'Admin · Éditeur',admin:1,html:()=>adm('admin-editeur','Nouveau projet','Brouillon enregistré à 11 h 42','<a class="btn ghost sm" href="#projet-posa">Aperçu</a><button class="btn sm" id="pub">Publier</button>',`
-<div class="auto" id="auto"><h3>Publié. Le site s’est mis à jour tout seul :</h3><ul><li>La page <a href="#projet-posa">/projets/kulu</a> existe, avec le gabarit Projet.</li><li>Le projet apparaît dans la <a href="#projets">liste des projets</a> et sous les filtres Dev et DevOps.</li><li>Les <a href="#domaine-datascience">pages domaine</a> Dev et DevOps le listent.</li><li>Il entre dans les projets phares de l’<a href="#accueil">accueil</a> (case cochée).</li><li>La <a href="#recherche">recherche</a>, le plan du site et le flux RSS l’incluent.</li><li>Ses vues apparaissent dans le <a href="#admin-tableau">tableau de bord</a>.</li></ul></div>
-<div class="ed"><form class="form" onsubmit="return false"><label for="et">Titre<input id="et" value="KULU"></label>
- <div class="row2"><label for="ety">Type de page<select id="ety"><option>Projet</option><option>Article</option><option>Modèle</option><option>Média</option><option>Page simple</option></select></label><label for="es">Adresse<input id="es" value="/projets/kulu"></label></div>
- <label>Tags<div class="tags-in" id="tg"><span class="tag o">Dev ×</span><span class="tag o">DevOps ×</span><input id="tgi" placeholder="Ajouter un tag puis Entrée" aria-label="Ajouter un tag"></div></label>
- <p class="note" style="margin:0">Le type « Projet » propose ces blocs :</p>
- ${['Problème abordé','Démarche','Solution proposée','Résultat','Ce que j’ai appris'].map((b,i)=>`<div class="blk"><h4>${b}</h4>${i===0?'<div class="toolbar"><button type="button">G</button><button type="button"><i>I</i></button><button type="button">H2</button><button type="button">Lien</button><button type="button">Image</button><button type="button">Code</button></div>':''}<textarea aria-label="${b}">${i===0?'La mise à jour des sources de données de la distribution prenait une heure de manipulations à chaque fois.':''}</textarea></div>`).join('')}
-</form>
-<aside style="display:grid;gap:20px"><div class="panel"><h3>Publication</h3><p class="note" style="margin:0 0 10px">Statut : Brouillon</p><label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" checked> Mettre en avant sur l’accueil</label><label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" checked> Autoriser les commentaires</label></div>
-<div class="panel"><h3>Image de couverture</h3><div style="border:1px dashed var(--line2);padding:16px;text-align:center"><img src="assets/iso.webp" alt="" style="max-height:120px;margin:0 auto 10px"><label class="btn ghost sm" style="cursor:pointer">Remplacer<input type="file" hidden></label></div></div>
-<div class="panel"><h3>Référencement</h3><div class="form" style="gap:10px"><label for="sd">Description<textarea id="sd" style="min-height:80px">Outil de mise à jour des sources de données de la distribution.</textarea></label></div></div></aside></div>`)};
+S['admin-nouvelle']={sheet:'Admin · Nouvelle page',admin:1,html:()=>adm('admin-nouvelle','Nouvelle page','Choisissez d’abord ce que vous publiez : l’éditeur s’ouvre sur le bon gabarit.','',`
+<div class="choix">${[
+ ['Article','Un texte libre : idée, méthode, retour d’expérience. Images, vidéo, code, tableaux, encadrés.','Titre · chapô · corps libre','assets/articles.webp','admin-editeur'],
+ ['Projet','Une étude de cas guidée, avec la même structure pour tous les projets.','Problème · démarche · solution · résultat · ce que j’ai appris','assets/iso.webp','admin-editeur'],
+ ['Modèle','Une fiche courte dans le catalogue des modèles, reliée à un projet.','Utilité · type de besoin · projet lié','assets/reseau.webp','admin-editeur']
+].map(([t,x,b,img,h])=>`<a class="ch" href="#${h}"><div class="im"><img src="${img}" alt=""></div><div><h3>${t}</h3><p>${x}</p><small>${b}</small></div><span class="voir">Commencer</span></a>`).join('')}</div>
+<p class="note" style="margin-top:16px">Une vidéo YouTube ou TikTok seule : choisir Article, puis le format « Vidéo » dans le panneau de droite.</p>`)};
+
+const INS=[['Image','Colonne, large ou pleine page, avec légende'],['Paire d’images','Deux images côte à côte'],['Vidéo','Coller un lien YouTube ou TikTok'],['Code','Avec langue et nom de fichier'],['Tableau','Lignes et colonnes, chiffres alignés'],['Citation','Courte, avec source ou mise en avant'],['Encadré','À retenir ou Attention'],['Chiffre clé','Un grand chiffre et sa phrase'],['Formule','En LaTeX, sur sa ligne, numérotée'],['Fichier','Un PDF à télécharger'],['Renvoi','Vers un projet ou un modèle du site'],['Séparateur','Une courte ligne de cote']];
+S['admin-editeur']={sheet:'Admin · Éditeur',admin:1,html:()=>adm('admin-nouvelle','Nouvel article','Brouillon enregistré automatiquement à 11 h 42','<a class="btn ghost sm" href="#article">Voir la page</a><button class="btn sm" id="pub">Publier</button>',`
+<div class="auto" id="auto"><h3>Publié. Le site s’est mis à jour tout seul :</h3><ul><li>La page <a href="#article">/contenus/meilleur-modele</a> existe, avec le gabarit Article.</li><li>Il apparaît dans les <a href="#contenus">contenus</a>, sur l’<a href="#accueil">accueil</a> et sur la <a href="#domaine-datascience">page DataScience</a>.</li><li>LinkedIn montre sa couverture quand on partage le lien.</li><li>La <a href="#recherche">recherche</a> l’inclut.</li></ul></div>
+<div class="ed">
+<div class="wys">
+ <div class="tb" role="toolbar" aria-label="Mise en forme">
+  <select aria-label="Style du paragraphe"><option>Paragraphe</option><option>Intertitre H2</option><option>Intertitre H3</option></select>
+  <span class="g"><button type="button" aria-label="Gras" aria-pressed="false"><b>G</b></button><button type="button" aria-label="Italique"><i>I</i></button><button type="button" aria-label="Lien">Lien</button><button type="button" aria-label="Code dans la ligne">Code</button><button type="button" aria-label="Note">Note</button></span>
+  <span class="g"><button type="button" aria-label="Liste à puces">• Liste</button><button type="button" aria-label="Liste numérotée">1. Liste</button><button type="button" aria-label="Citation">Citation</button></span>
+    <button type="button" class="plus" id="insb" aria-expanded="true" aria-controls="ins">+ Insérer</button>
+ </div>
+ <div class="feuille">
+  <label class="t-in" for="et"><span class="vh">Titre</span><textarea id="et" rows="3">Pourquoi mon meilleur modèle n’a jamais servi</textarea></label>
+  <label class="c-in" for="ech"><span>Chapô</span><textarea id="ech" rows="3">Une erreur moyenne de 6 %, et pourtant personne ne l’utilisait. Ce que la mise en production m’a appris sur la confiance.</textarea></label>
+  <div class="corps" contenteditable="true" aria-label="Corps de l’article" spellcheck="true">
+   <p>Il y a deux ans, j’ai livré un modèle de prévision des ventes avec une erreur moyenne de <b>6 %</b>. Trois semaines après sa mise en production, l’équipe commerciale avait cessé de l’utiliser.</p>
+   <h2>Ce que j’ai changé</h2>
+   <ol><li>Afficher un <b>intervalle</b> plutôt qu’un chiffre unique.</li><li>Expliquer chaque écart de plus de 10 % en une phrase.</li></ol>
+   <figure class="l sel" contenteditable="false"><div class="opts" role="toolbar" aria-label="Réglages de l’image"><span>Taille</span><button type="button">Colonne</button><button type="button" aria-pressed="true">Large</button><button type="button">Pleine page</button><span class="s"></span><button type="button">Remplacer</button><button type="button">Supprimer</button></div>
+    <div class="fig-c"><img src="assets/reseau.webp" alt="Chaîne de prévision"></div>
+    <div class="cap-ed"><b>Fig. 1</b><input aria-label="Légende" value="La chaîne de prévision, de l’extraction des ventes au tableau de bord."></div>
+    <div class="alt-ed"><label>Texte alternatif (obligatoire)<input value="Chaîne de prévision : sources de données reliées jusqu’au tableau de bord"></label></div></figure>
+   <figure class="l" contenteditable="false"><div class="codeb"><div class="hdc"><span>intervalle.py</span><span><select aria-label="Langue du code"><option>Python</option><option>R</option><option>SQL</option><option>JavaScript</option><option>Bash</option></select></span><button type="button">Copier</button></div><pre contenteditable="true"><span class="k">for</span> q <span class="k">in</span> (0.1, 0.5, 0.9):
+    m = lgb.LGBMRegressor(objective=<span class="s">"quantile"</span>, alpha=q)</pre></div></figure>
+   <div class="vide"><span class="plus-l" aria-hidden="true">+</span><span>Tapez du texte, « ## » pour un intertitre, ou ouvrez « Insérer »</span></div>
+   <div class="ins" id="ins" role="menu" aria-label="Insérer un bloc">${INS.map(([t,x])=>`<button type="button" role="menuitem"><b>${t}</b><small>${x}</small></button>`).join('')}</div>
+  </div>
+ </div>
+ <p class="note" style="padding:12px 20px;margin:0;border-top:1px solid var(--line)">382 mots · 6 min de lecture · enregistré automatiquement. Pour un projet, la même feuille affiche les cinq intertitres du gabarit, déjà en place.</p>
+</div>
+<aside style="display:grid;gap:20px">
+ <div class="panel"><h3>Publication</h3><p class="note" style="margin:0 0 10px">Statut : Brouillon</p><div class="form" style="gap:10px"><label for="edt">Date de publication<input id="edt" type="date" value="2026-12-08"></label></div><label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px;margin-top:6px"><input type="checkbox" checked> Autoriser les commentaires</label></div>
+ <div class="panel"><h3>Classement</h3><div class="form" style="gap:10px"><label for="ef">Format<select id="ef"><option>Article</option><option>Vidéo YouTube</option><option>Vidéo TikTok</option></select></label>
+  <label>Tags<div class="tags-in" id="tg"><span class="tag o">DataScience ×</span><span class="tag">Prévision ×</span><input id="tgi" placeholder="Ajouter un tag puis Entrée" aria-label="Ajouter un tag"></div></label><p class="note" style="margin:0">Un des six domaines, en orchidée, comme tag principal.</p>
+  <label for="es">Adresse<input id="es" value="/contenus/meilleur-modele"></label></div></div>
+ <div class="panel"><h3>Couverture</h3><div style="border:1px dashed var(--line2);padding:16px;text-align:center"><img src="assets/trace-decoupage.svg" alt="" style="max-height:110px;margin:0 auto 10px"><label class="btn ghost sm" style="cursor:pointer">Remplacer<input type="file" hidden></label></div><p class="note" style="margin:10px 0 0">Affichée dans l’en-tête et sur LinkedIn quand on partage la page.</p></div>
+ <div class="panel"><h3>Référencement</h3><div class="form" style="gap:10px"><label for="sd">Description<textarea id="sd" style="min-height:80px" placeholder="Si vide : le chapô."></textarea></label></div></div>
+</aside></div>`)};
 
 S['admin-cv']={sheet:'Admin · CV',admin:1,html:()=>adm('admin-cv','CV','Un CV général public, et autant de CV par offre que nécessaire','<button class="btn sm" id="cvadd">Déposer un CV pour une offre</button>',`
 <div class="g2"><div class="panel"><h3>CV général</h3><div class="drop"><b>Aucun CV général pour l’instant</b><span>Déposez un PDF : il remplacera automatiquement le bouton « Télécharger » de la page À propos.</span><label class="btn ghost sm" style="cursor:pointer">Choisir un PDF<input type="file" accept="application/pdf" hidden></label></div></div>
@@ -322,7 +401,7 @@ const FLOWS=[
  {av:'R',nm:'Recruteur',g:'Comprendre le profil en moins de 3 minutes, juger le niveau, prendre contact.',st:[['accueil','Accueil','Lit l’accroche, voit les domaines'],['apropos','Ma synthèse','Domaines, niveau, CV'],['projets','Projets','Filtre par domaine'],['projet-posa','Étude de cas','Problème, solution, résultat'],['demarche','Démarche','Soft skills, façon de penser'],['contact','Contact','Formulaire « Recruteur »','end']],alt:'Raccourci : depuis l’accueil, « Ma synthèse en 2 minutes » puis « Télécharger le CV ».'},
  {av:'C',nm:'Futur collaborateur',g:'Vérifier que la pensée est structurée et voir comment il travaille.',st:[['accueil','Accueil','Section « Comment je réfléchis »'],['demarche','Démarche','Les trois temps et leur application'],['projet-posa','Étude de cas','Architecture et arbitrages'],['modeles','Modèles','Utilité et besoin couverts'],['contenus','Contenus','Partages de connaissances'],['contact','Contact','Proposer une collaboration','end']],alt:'Un tag sur l’étude de cas ouvre la page domaine correspondante.'},
  {av:'F',nm:'Follower',g:'Trouver un savoir utile, réagir, suivre sur les réseaux.',st:[['accueil','Accueil','Derniers publiés'],['recherche','Recherche','Mot-clé ou tag','dec'],['article','Article','Lecture'],['article','Réagir','Réaction ou commentaire'],['contenus','S’abonner','E-mail ou réseaux','end']],alt:'Aucun résultat : la recherche propose les tags principaux et les derniers articles.'},
- {av:'P',nm:'Propriétaire (vous)',g:'Publier un projet ou un article, puis mesurer son effet.',st:[['admin-connexion','Connexion','E-mail + mot de passe'],['admin-tableau','Tableau de bord','Vue des 30 jours'],['admin-editeur','Nouvelle page','Choix du type → gabarit'],['admin-editeur','Tags','Rattacher aux domaines'],['admin-editeur','Publier','Le site se met à jour seul'],['admin-tableau','Statistiques','Vues, lecture, provenance','end']],alt:'Ensuite : modérer les commentaires depuis « Commentaires ».'},
+ {av:'P',nm:'Propriétaire (vous)',g:'Publier un projet ou un article, puis mesurer son effet.',st:[['admin-connexion','Connexion','E-mail + mot de passe'],['admin-tableau','Tableau de bord','Vue des 30 jours'],['admin-nouvelle','Nouvelle page','Choix du type → gabarit'],['admin-editeur','Tags','Rattacher aux domaines'],['admin-editeur','Publier','Le site se met à jour seul'],['admin-tableau','Statistiques','Vues, lecture, provenance','end']],alt:'Ensuite : modérer les commentaires depuis « Commentaires ».'},
  {av:'O',nm:'CV pour une offre',g:'Envoyer à un recruteur un CV adapté à son poste, et savoir s’il l’a lu.',st:[['admin-cv','Espace privé · CV','Déposer le PDF de l’offre'],['admin-cv','Lien privé','Adresse non référencée, expiration'],['cv-offre','Le recruteur ouvre','CV + projets liés à l’offre','dec'],['projet-posa','Étude de cas','Il approfondit un projet'],['contact','Contact','Il vous répond','end']],alt:'Sans offre précise : le recruteur télécharge le CV général depuis À propos, ou demande un CV adapté.'}
 ];
 S.flows={sheet:'User flows',doc:1,html:()=>pageHead('','User flows et plan du site','Les quatre parcours de votre user story mapping, plus l’envoi d’un CV par offre. Chaque étape ouvre l’écran correspondant.')+`
@@ -365,7 +444,7 @@ S.direction={sheet:'Direction artistique',doc:1,html:()=>pageHead('','Direction 
 </div></section>`};
 
 const ROAD=[['Valider la maquette','Vos retours, puis une version finale figée.','Vous · quelques jours'],['Poser les fondations','Dépôt GitHub, projet Astro, Dockerfile. Le conteneur tourne sur le VPS derrière votre Traefik, et princejeanluc.work affiche une page « bientôt ».','VS Code + Claude · 1 séance'],['Brancher Jenkins','Webhook GitHub → Jenkins : build de l’image, tests, redéploiement. Jenkins mis derrière Cloudflare Access.','VS Code + Claude · 1 séance'],['Intégrer le site public','Accueil d’abord, puis projets et étude de cas, contenus, démarche, à propos, contact, recherche.','VS Code + Claude · 3 à 5 séances'],['Brancher l’espace privé','Keystatic : projets, articles, modèles, tags. Vous publiez Posa vous-même : Jenkins redéploie tout seul.','VS Code + Claude · 2 séances'],['Ajouter les CV','CV général sur À propos, CV par offre en liens privés avec jeton, expiration et compteur.','VS Code + Claude · 1 à 2 séances'],['Connecter les services','Formulaire de contact (envoi d’e-mail depuis le serveur), Umami et Remark42 sur le VPS.','VS Code + Claude · 1 séance'],['Vérifier et lancer','Mobile, accessibilité, référencement, sauvegardes du VPS, puis bascule sur le domaine principal.','VS Code + Claude · 1 séance'],['Faire vivre','Un projet ou un article publié régulièrement, et un œil sur les statistiques.','Vous · en continu']];
-const ORDER=[['Site public',['accueil','projets','projet-posa','modeles','contenus','article','demarche','apropos','cv-offre','domaine-datascience','contact','recherche','introuvable']],['Espace privé',['admin-connexion','admin-tableau','admin-pages','admin-editeur','admin-cv','admin-taxonomie','admin-commentaires']],['Maquette',['flows','direction']]];
+const ORDER=[['Site public',['accueil','projets','projet-posa','modeles','contenus','article','demarche','apropos','cv-offre','domaine-datascience','contact','recherche','introuvable']],['Espace privé',['admin-connexion','admin-tableau','admin-pages','admin-nouvelle','admin-editeur','admin-cv','admin-taxonomie','admin-commentaires']],['Maquette',['flows','direction']]];
 
 /* ---------- rendu ---------- */
 const app=$('#app'),sel=$('#scr'),stage=$('#stage');
