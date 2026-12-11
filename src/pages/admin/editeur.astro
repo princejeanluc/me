@@ -23,6 +23,8 @@ if (slugCourant && !page) return Astro.redirect('/admin/pages', 303);
 let erreurs: string[] = [];
 const texte = (f: FormData, n: string) => String(f.get(n) ?? '').trim();
 const optionnel = (s: string) => (s ? s : undefined);
+// Durée de lecture si elle n'est pas saisie : 230 mots par minute.
+const dureeLecture = (md: string) => `${Math.max(1, Math.round(md.replace(/```[\s\S]*?```/g, ' ').split(/\s+/).filter(Boolean).length / 230))} min`;
 
 // Valeurs affichées dans le formulaire (page existante, ou saisie refusée à réafficher).
 let d: Record<string, any> = page ? { ...page.donnees } : { annee: new Date().getFullYear(), date: new Date().toISOString().slice(0, 10), type: 'Article', ordre: 100, tags: [] };
@@ -34,7 +36,10 @@ let statut: 'publie' | 'brouillon' = page?.statut ?? 'brouillon';
 
 if (Astro.request.method === 'POST') {
   const f = await Astro.request.formData();
-  const action = texte(f, 'action');
+  // Enregistrement automatique (éditeur visuel) : brouillons seulement, réponse JSON, jamais sur une page publiée.
+  const auto = Astro.request.headers.get('x-enregistrement-auto') === '1';
+  if (auto && page?.statut === 'publie') return Response.json({ ok: false, erreurs: ['Page publiée : utilisez « Mettre à jour ».'] }, { status: 409 });
+  const action = auto ? 'brouillon' : texte(f, 'action');
   if (action === 'supprimer') {
     if (page && f.get('confirmer') === 'on') {
       supprimerPage(type, page.slug);
@@ -63,12 +68,13 @@ if (Astro.request.method === 'POST') {
       };
     } else if (type === 'article') {
       corps = String(f.get('corps') ?? '').replace(/\r\n/g, '\n').trim();
-      d = { ...communs, chapo: texte(f, 'chapo'), date: texte(f, 'date'), type: texte(f, 'format'), duree: texte(f, 'duree'), domaine: domaines.length === 1 ? domaines[0] : undefined, lien: optionnel(texte(f, 'lien')), commentaires: f.get('commentaires') === 'on' };
+      d = { ...communs, chapo: texte(f, 'chapo'), date: texte(f, 'date'), type: texte(f, 'format'), duree: texte(f, 'duree') || dureeLecture(corps), domaine: domaines.length === 1 ? domaines[0] : undefined, lien: optionnel(texte(f, 'lien')), commentaires: f.get('commentaires') === 'on' };
     } else {
       corps = '';
       d = { ...communs, utilite: texte(f, 'utilite'), besoin: texte(f, 'besoin'), domaine: domaines.length === 1 ? domaines[0] : undefined, projet: texte(f, 'projet') };
     }
     const r = enregistrerPage({ type, ancienSlug: page?.slug, slug: slugSaisi, statut, donnees: d, corps });
+    if (auto) return Response.json(r, { status: r.ok ? 200 : 422 });
     if (r.ok) return Astro.redirect(`/admin/editeur?type=${type}&slug=${r.slug}&ok=${statut}`, 303);
     erreurs = r.erreurs;
     Astro.response.status = 422;
@@ -84,6 +90,15 @@ const sousTitre = page ? `${page.statut === 'publie' ? 'Publié' : 'Brouillon'} 
 const ok = q.get('ok');
 const projets = listerPages().filter((p) => p.type === 'projet').map((p) => p.titre);
 const suggestions = compterTags().map((t) => t.nom);
+// Menu « + Insérer » de la feuille (maquette : écran Éditeur).
+const INSERTIONS = [
+  ['image', 'Image', 'Déposer une image, avec légende'], ['paire', 'Paire d’images', 'Deux images côte à côte'],
+  ['video', 'Vidéo', 'Coller un lien YouTube ou TikTok'], ['code', 'Code', 'Avec langue et nom de fichier'],
+  ['tableau', 'Tableau', 'Lignes et colonnes, chiffres alignés'], ['citation', 'Citation', 'Courte, avec son auteur'],
+  ['encadre', 'Encadré', 'À retenir ou Attention'], ['chiffres', 'Chiffre clé', 'Un grand chiffre et sa phrase'],
+  ['formule', 'Formule', 'En LaTeX, sur sa ligne, numérotée'], ['fichier', 'Fichier', 'Un PDF à télécharger'],
+  ['renvoi', 'Renvoi', 'Vers un projet ou un modèle du site'], ['separateur', 'Séparateur', 'Une courte ligne de cote'],
+] as const;
 const domaineTags = new Set(DOMAINES.map((x) => x.nom));
 ---
 <Admin titre={nouveau ? `${type === "article" ? "Nouvel" : "Nouveau"} ${libelle.toLowerCase()}` : d.titre || page!.titre} sousTitre={sousTitre} courant={nouveau ? '/admin/nouvelle' : '/admin/pages'}>
@@ -110,76 +125,104 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
   {erreurs.length > 0 && <div class="auto on err" role="alert"><h3>Rien n’a été enregistré :</h3><ul>{erreurs.map((e) => <li>{e}</li>)}</ul></div>}
 
   <div class="ed">
-    <form class="form" id="ed" method="post" action={`/admin/editeur?type=${type}${page ? `&slug=${page.slug}` : ''}`}>
-      <label for="et">Titre<input id="et" name="titre" value={d.titre ?? ''} required /></label>
-      <div class="row2">
-        <div class="form-type"><span>Type de page</span><p><b>{libelle}</b>{nouveau && <a href="/admin/nouvelle">Changer de type</a>}</p></div>
-        <label for="es">Adresse<input id="es" name="slug" value={slugSaisi} placeholder={`${type === 'modele' ? 'identifiant' : ADRESSES[type] + '…'} (créée depuis le titre si vide)`} /></label>
-      </div>
-
-      <div class="form-l"><span id="tgl">Tags</span>
-        <div class="tags-in" id="tg" data-domaines={JSON.stringify([...domaineTags])}>
-          <input id="tgi" list="tgs" placeholder="Ajouter un tag puis Entrée" aria-labelledby="tgl" />
-        </div>
-        <datalist id="tgs">{suggestions.map((s) => <option value={s} />)}</datalist>
-        <input type="hidden" name="tags" id="tgv" value={tags.join(', ')} />
-        <small class="note">{type === 'projet' ? 'Au moins un des six domaines (tags principaux, en orchidée).' : 'Exactement un des six domaines comme tag principal (en orchidée).'} Les autres tags sont libres.</small>
-      </div>
-
-      {type === 'projet' && <>
-        <label for="er">Résumé (une phrase, cartes et référencement)<input id="er" name="resume" value={d.resume ?? ''} required /></label>
-        <div class="row2">
-          <label for="ec">Cadre<input id="ec" name="cadre" value={d.cadre ?? ''} placeholder="Stage, Orange Cameroun" /></label>
-          <label for="ep">Période<input id="ep" name="periode" value={d.periode ?? ''} placeholder="Fév. – août 2025" /></label>
-        </div>
-        <div class="row2">
-          <label for="ea">Année<input id="ea" name="annee" type="number" min="2000" max="2100" value={d.annee ?? ''} required /></label>
-          <label for="el">Liens (un par ligne : Libellé | https://…)<textarea id="el" name="liens" style="min-height:46px">{(d.liens ?? []).map((l: any) => `${l.label} | ${l.url}`).join('\n')}</textarea></label>
-        </div>
-        <p class="note" style="margin:0">Le type « Projet » propose ces blocs :</p>
-        {BLOCS_PROJET.map((b, i) => (
-          <div class="blk"><h4 id={`bl${i}`}>{b}</h4>
-            <div class="toolbar" role="toolbar" aria-label={`Mise en forme : ${b}`}><button type="button" data-cmd="g" aria-label="Gras">G</button><button type="button" data-cmd="i" aria-label="Italique"><i>I</i></button><button type="button" data-cmd="h2">H2</button><button type="button" data-cmd="lien">Lien</button><button type="button" data-cmd="image">Image</button><button type="button" data-cmd="code">Code</button></div>
-            <textarea name={`bloc${i}`} aria-labelledby={`bl${i}`}>{blocs[i]}</textarea>
-            <div class="prose apercu" hidden></div>
+    <form id="ed" method="post" action={`/admin/editeur?type=${type}${page ? `&slug=${page.slug}` : ''}`} class:list={{ form: type === 'modele' }}
+      data-auto={page?.statut === 'publie' ? 'copie' : 'serveur'} data-cle={`${type}:${page?.slug ?? 'nouveau'}`}>
+      {type !== 'modele' ? (
+        <div class="wys">
+          <div class="tb" role="toolbar" aria-label="Mise en forme" aria-controls="feuille">
+            <select aria-label="Style du paragraphe" data-style>
+              <option value="p">Paragraphe</option>
+              {type === 'article' && <option value="2">Intertitre H2</option>}
+              <option value="3">Intertitre H3</option>
+            </select>
+            <span class="g">
+              <button type="button" data-cmd="gras" aria-label="Gras" aria-pressed="false"><b>G</b></button>
+              <button type="button" data-cmd="italique" aria-label="Italique" aria-pressed="false"><i>I</i></button>
+              <button type="button" data-cmd="lien" aria-label="Lien" aria-pressed="false">Lien</button>
+              <button type="button" data-cmd="code" aria-label="Code dans la ligne" aria-pressed="false">Code</button>
+              <button type="button" data-cmd="note" aria-label="Note">Note</button>
+            </span>
+            <span class="g">
+              <button type="button" data-cmd="puces" aria-label="Liste à puces" aria-pressed="false">• Liste</button>
+              <button type="button" data-cmd="numeros" aria-label="Liste numérotée" aria-pressed="false">1. Liste</button>
+              <button type="button" data-cmd="citation" aria-label="Citation" aria-pressed="false">Citation</button>
+            </span>
+            <button type="button" class="plus" id="insb" aria-expanded="false" aria-controls="ins">+ Insérer</button>
           </div>
-        ))}
-      </>}
-
-      {type === 'article' && <>
-        <div class="row2">
-          <label for="ef">Format<select id="ef" name="format">{TYPES_ARTICLE.map((t) => <option selected={d.type === t}>{t}</option>)}</select></label>
-          <label for="edt">Date<input id="edt" name="date" type="date" value={String(d.date ?? '').slice(0, 10)} required /></label>
+          <div class="feuille" id="feuille">
+            <label class="t-in" for="et"><span class="vh">Titre</span><textarea id="et" name="titre" rows="1" required placeholder="Titre">{d.titre ?? ''}</textarea></label>
+            {type === 'article'
+              ? <label class="c-in" for="ech"><span>Chapô</span><textarea id="ech" name="chapo" rows="2" required placeholder="Une ou deux phrases qui donnent envie de lire.">{d.chapo ?? ''}</textarea></label>
+              : <label class="c-in" for="er"><span>Résumé (une phrase, cartes et référencement)</span><textarea id="er" name="resume" rows="1" required>{d.resume ?? ''}</textarea></label>}
+            <div class="ins" id="ins" role="menu" aria-label="Insérer un bloc" hidden>
+              {INSERTIONS.map(([id, t, x]) => <button type="button" role="menuitem" data-inserer={id}><b>{t}</b><small>{x}</small></button>)}
+            </div>
+            {type === 'article' ? (
+              <>
+                <div class="corps" data-editeur="corps" data-titres="2,3" data-libelle="Corps de l’article"></div>
+                <textarea name="corps" class="md" aria-label="Corps de l’article (Markdown)">{corps}</textarea>
+                <div class="corps apercu" hidden></div>
+              </>
+            ) : BLOCS_PROJET.map((b, i) => (
+              <>
+                <h2 class="bl-t" id={`bl${i}`}>{b}</h2>
+                <div class="corps" data-editeur={`bloc${i}`} data-titres="3" data-libelle={b}></div>
+                <textarea name={`bloc${i}`} class="md" aria-labelledby={`bl${i}`}>{blocs[i]}</textarea>
+                <div class="corps apercu" hidden></div>
+              </>
+            ))}
+          </div>
+          <p class="note pied" data-compte role="status">{type === 'article' ? 'Durée de lecture calculée à l’enregistrement si elle est vide.' : 'Les cinq intertitres du gabarit Projet sont fixes ; utilisez H3 à l’intérieur.'}</p>
         </div>
-        <div class="row2">
-          <label for="edu">Durée<input id="edu" name="duree" value={d.duree ?? ''} placeholder="6 min" required /></label>
-          <label for="eli">Lien de la vidéo (YouTube, TikTok)<input id="eli" name="lien" type="url" value={d.lien ?? ''} placeholder="https://…" /></label>
-        </div>
-        <label for="ech">Chapô<textarea id="ech" name="chapo" style="min-height:70px" required>{d.chapo ?? ''}</textarea></label>
-        <div class="blk"><h4 id="blc">Corps</h4>
-          <div class="toolbar" role="toolbar" aria-label="Mise en forme du corps"><button type="button" data-cmd="g" aria-label="Gras">G</button><button type="button" data-cmd="i" aria-label="Italique"><i>I</i></button><button type="button" data-cmd="h2">H2</button><button type="button" data-cmd="lien">Lien</button><button type="button" data-cmd="image">Image</button><button type="button" data-cmd="code">Code</button></div>
-          <textarea name="corps" aria-labelledby="blc" style="min-height:320px">{corps}</textarea>
-          <div class="prose apercu" hidden></div>
-        </div>
-      </>}
-
-      {type === 'modele' && <>
-        <label for="eu">Utilité<textarea id="eu" name="utilite" style="min-height:70px" required>{d.utilite ?? ''}</textarea></label>
-        <div class="row2">
-          <label for="eb">Type de besoin<input id="eb" name="besoin" value={d.besoin ?? ''} placeholder="Pilotage commercial" required /></label>
-          <label for="epr">Projet lié<select id="epr" name="projet"><option value="">Aucun</option>{projets.map((t) => <option selected={d.projet === t}>{t}</option>)}</select></label>
-        </div>
-      </>}
+      ) : (
+        <>
+          <label for="et">Titre<input id="et" name="titre" value={d.titre ?? ''} required /></label>
+          <label for="eu">Utilité<textarea id="eu" name="utilite" style="min-height:70px" required>{d.utilite ?? ''}</textarea></label>
+          <div class="row2">
+            <label for="eb">Type de besoin<input id="eb" name="besoin" value={d.besoin ?? ''} placeholder="Pilotage commercial" required /></label>
+            <label for="epr">Projet lié<select id="epr" name="projet"><option value="">Aucun</option>{projets.map((t) => <option selected={d.projet === t}>{t}</option>)}</select></label>
+          </div>
+        </>
+      )}
     </form>
 
     <aside style="display:grid;gap:20px">
       <div class="panel"><h3>Publication</h3>
         <p class="note" style="margin:0 0 10px">Statut : {page ? (page.statut === 'publie' ? 'Publié' : 'Brouillon') : 'Nouveau'}</p>
+        <p class="note" id="auto-etat" role="status" style="margin:0 0 10px"></p>
+        <div class="form" style="gap:10px">
+          {type === 'article' && <label for="edt">Date de publication<input id="edt" name="date" form="ed" type="date" value={String(d.date ?? '').slice(0, 10)} required /></label>}
+          {type === 'projet' && <label for="ea">Année<input id="ea" name="annee" form="ed" type="number" min="2000" max="2100" value={d.annee ?? ''} required /></label>}
+        </div>
         {type === 'projet' && <>
           <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="enAvant" form="ed" checked={d.enAvant} /> Mettre en avant sur l’accueil</label>
           <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px">Ordre sur l’accueil <input type="number" name="ordre" form="ed" value={d.ordre ?? 100} min="1" style="width:80px;min-height:44px;border:1px solid var(--line2);padding:0 8px" /></label>
         </>}
         {type !== 'modele' && <label class="note" style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="commentaires" form="ed" checked={d.commentaires ?? type === 'article'} /> Autoriser les commentaires</label>}
+      </div>
+      <div class="panel"><h3>Classement</h3>
+        <div class="form" style="gap:10px">
+          <div class="form-type"><span>Type de page</span><p><b>{libelle}</b>{nouveau && <a href="/admin/nouvelle">Changer de type</a>}</p></div>
+          {type === 'article' && <>
+            <label for="ef">Format<select id="ef" name="format" form="ed">{TYPES_ARTICLE.map((t) => <option selected={d.type === t}>{t}</option>)}</select></label>
+            <label for="eli">Lien de la vidéo (YouTube, TikTok)<input id="eli" name="lien" form="ed" type="url" value={d.lien ?? ''} placeholder="https://…" /></label>
+            <label for="edu">Durée<input id="edu" name="duree" form="ed" value={d.duree ?? ''} placeholder="Calculée si vide" /></label>
+          </>}
+          <div class="form-l"><span id="tgl">Tags</span>
+            <div class="tags-in" id="tg" data-domaines={JSON.stringify([...domaineTags])}>
+              <input id="tgi" list="tgs" placeholder="Ajouter un tag puis Entrée" aria-labelledby="tgl" />
+            </div>
+            <datalist id="tgs">{suggestions.map((s) => <option value={s} />)}</datalist>
+            <input type="hidden" name="tags" form="ed" id="tgv" value={tags.join(', ')} />
+            <small class="note">{type === 'projet' ? 'Au moins un des six domaines (tags principaux, en orchidée).' : 'Exactement un des six domaines comme tag principal (en orchidée).'} Les autres tags sont libres.</small>
+          </div>
+          <label for="es">Adresse<input id="es" name="slug" form="ed" value={slugSaisi} placeholder={`${type === 'modele' ? 'identifiant' : ADRESSES[type] + '…'} (créée depuis le titre si vide)`} /></label>
+          {type === 'projet' && <>
+            <label for="ec">Cadre<input id="ec" name="cadre" form="ed" value={d.cadre ?? ''} placeholder="Stage, Orange Cameroun" /></label>
+            <label for="ep">Période<input id="ep" name="periode" form="ed" value={d.periode ?? ''} placeholder="Fév. – août 2025" /></label>
+            <label for="el">Liens (un par ligne : Libellé | https://…)<textarea id="el" name="liens" form="ed" style="min-height:70px">{(d.liens ?? []).map((l: any) => `${l.label} | ${l.url}`).join('\n')}</textarea></label>
+          </>}
+        </div>
       </div>
       {type === 'projet' && (
         <div class="panel"><h3>Carte de l’accueil</h3>
@@ -215,14 +258,16 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
 </Admin>
 
 <script>
+  import { demarrerFeuilles } from '../../scripts/editeur-visuel';
   const $ = <T extends Element>(s: string) => document.querySelector<T>(s);
   const form = $<HTMLFormElement>('#ed')!;
+  const etatAuto = $<HTMLParagraphElement>('#auto-etat');
   let modifie = false;
-  form.addEventListener('input', () => (modifie = true));
-  form.addEventListener('submit', () => (modifie = false));
+  const marquer = () => { modifie = true; programmer(); };
+  form.addEventListener('submit', () => { modifie = false; localStorage.removeItem(cle); });
+  document.addEventListener('input', (e) => { if ((e.target as HTMLElement).closest?.('#ed, [form="ed"], aside')) marquer(); });
   window.addEventListener('beforeunload', (e) => { if (modifie) e.preventDefault(); });
 
-  // Type de page (nouvelle page uniquement) : recharge le gabarit correspondant.
   // --- tags en pastilles ---
   const zone = $<HTMLDivElement>('#tg')!, saisie = $<HTMLInputElement>('#tgi')!, valeur = $<HTMLInputElement>('#tgv')!;
   const domaines: string[] = JSON.parse(zone.dataset.domaines!);
@@ -240,7 +285,7 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
       zone.insertBefore(b, saisie);
     }
   }
-  function maj() { valeur.value = tags.join(', '); modifie = true; dessiner(); }
+  function maj() { valeur.value = tags.join(', '); marquer(); dessiner(); }
   function ajouter() {
     const t = normal(saisie.value.replace(/,/g, ' ').trim().slice(0, 40));
     if (t && !tags.some((x) => x.toLowerCase() === t.toLowerCase())) { tags.push(t); maj(); }
@@ -254,10 +299,6 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
   form.addEventListener('submit', () => { if (saisie.value) ajouter(); });
   dessiner();
 
-  // Les zones de texte s'agrandissent avec leur contenu.
-  const ajuster = (t: HTMLTextAreaElement) => { t.style.height = 'auto'; t.style.height = `${Math.min(t.scrollHeight + 2, 900)}px`; };
-  document.querySelectorAll<HTMLTextAreaElement>('.blk textarea').forEach((t) => { ajuster(t); t.addEventListener('input', () => ajuster(t)); });
-
   // --- envoi de fichiers ---
   async function envoyer(fichier: File): Promise<string> {
     const fd = new FormData();
@@ -268,50 +309,70 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
     return j.url;
   }
 
-  // --- barre de mise en forme ---
-  const choixImage = $<HTMLInputElement>('#img-file')!;
-  let cible: HTMLTextAreaElement | null = null;
-  function inserer(zoneTexte: HTMLTextAreaElement, avant: string, apres = '', defaut = '') {
-    const { selectionStart: a, selectionEnd: b, value } = zoneTexte;
-    const sel = value.slice(a, b) || defaut;
-    zoneTexte.setRangeText(avant + sel + apres, a, b, 'end');
-    zoneTexte.setSelectionRange(a + avant.length, a + avant.length + sel.length);
-    zoneTexte.focus();
-    modifie = true;
-  }
-  document.querySelectorAll<HTMLButtonElement>('.toolbar button').forEach((b) => b.addEventListener('click', () => {
-    const t = b.closest('.blk')!.querySelector('textarea')!;
-    const multi = t.value.slice(t.selectionStart, t.selectionEnd).includes('\n');
-    switch (b.dataset.cmd) {
-      case 'g': return inserer(t, '**', '**', 'texte en gras');
-      case 'i': return inserer(t, '_', '_', 'texte en italique');
-      case 'h2': return inserer(t, '\n## ', '\n', 'Intertitre');
-      case 'lien': return inserer(t, '[', '](https://)', 'texte du lien');
-      case 'code': return multi ? inserer(t, '\n```\n', '\n```\n') : inserer(t, '`', '`', 'code');
-      case 'image': cible = t; choixImage.click();
-    }
-  }));
-  choixImage.addEventListener('change', async () => {
-    const f = choixImage.files?.[0];
-    if (!f || !cible) return;
-    const t = cible;
-    const repere = `![Envoi de ${f.name}…]()`;
-    inserer(t, '', '', '');
-    t.setRangeText(repere, t.selectionStart, t.selectionEnd, 'end');
-    try {
-      const url = await envoyer(f);
-      const pos = t.value.indexOf(repere);
-      const texteAlt = 'Décrire l’image ici';
-      t.setRangeText(`![${texteAlt}](${url})`, pos, pos + repere.length, 'end');
-      t.focus();
-      t.setSelectionRange(pos + 2, pos + 2 + texteAlt.length); // texte alternatif sélectionné, prêt à être remplacé
-    } catch (e) {
-      const pos = t.value.indexOf(repere);
-      t.setRangeText('', pos, pos + repere.length, 'end');
-      alert((e as Error).message);
-    }
-    choixImage.value = '';
+  // --- feuille (éditeur visuel) ---
+  const vues = demarrerFeuilles({ envoyer, modifie: marquer });
+  // Titre et chapô : la zone grandit avec le texte.
+  document.querySelectorAll<HTMLTextAreaElement>('.t-in textarea, .c-in textarea').forEach((t) => {
+    const ajuster = () => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; };
+    ajuster();
+    t.addEventListener('input', ajuster);
+    t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && t.closest('.t-in')) { e.preventDefault(); vues[0]?.editeur.commands.focus('start'); } });
   });
+
+  // --- enregistrement automatique ---
+  // Brouillon : enregistré sur le serveur 4 s après la dernière modification.
+  // Page publiée : jamais modifiée en ligne sans « Mettre à jour » ; une copie de secours reste dans ce navigateur.
+  const mode = form.dataset.auto, cle = `copie-editeur:${form.dataset.cle}`;
+  let minuteur: number | undefined;
+  const heure = () => new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' }).format(new Date());
+  function programmer() {
+    clearTimeout(minuteur);
+    minuteur = window.setTimeout(enregistrer, mode === 'copie' ? 1000 : 4000);
+  }
+  function champs(): Record<string, string> {
+    const d: Record<string, string> = {};
+    for (const [k, v] of new FormData(form)) if (typeof v === 'string') d[k] = v;
+    return d;
+  }
+  async function enregistrer() {
+    if (mode === 'copie') {
+      localStorage.setItem(cle, JSON.stringify({ heure: heure(), champs: champs() }));
+      if (etatAuto) etatAuto.textContent = `Copie de secours gardée dans ce navigateur à ${heure()}. Le site change au clic sur « Mettre à jour ».`;
+      return;
+    }
+    // (form.action est masqué par les boutons name="action" : on lit l'attribut)
+    const r = await fetch(form.getAttribute('action')!, { method: 'POST', body: new FormData(form), headers: { 'x-enregistrement-auto': '1' } }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (j?.ok) {
+      modifie = false;
+      if (etatAuto) etatAuto.textContent = `Brouillon enregistré automatiquement à ${heure()}.`;
+      const url = `/admin/editeur?type=${new URL(form.getAttribute('action')!, location.href).searchParams.get('type')}&slug=${j.slug}`;
+      if (form.getAttribute('action') !== url) { form.setAttribute('action', url); history.replaceState(null, '', url); }
+    } else if (etatAuto) {
+      etatAuto.textContent = `Pas encore enregistré automatiquement : ${(j?.erreurs ?? ['serveur injoignable']).join(' ')}`;
+    }
+  }
+  // Copie de secours plus récente que la page : proposer de la reprendre.
+  const copie = mode === 'copie' ? JSON.parse(localStorage.getItem(cle) ?? 'null') : null;
+  if (copie && etatAuto) {
+    etatAuto.innerHTML = '';
+    const reprendre = Object.assign(document.createElement('button'), { type: 'button', className: 'btn ghost sm', textContent: 'Reprendre la copie' });
+    const ignorer = Object.assign(document.createElement('button'), { type: 'button', className: 'btn ghost sm', textContent: 'L’ignorer' });
+    etatAuto.append(`Une copie non publiée de vos modifications existe (${copie.heure}). `, reprendre, ' ', ignorer);
+    reprendre.onclick = () => {
+      for (const [k, v] of Object.entries(copie.champs as Record<string, string>)) {
+        const champ = form.elements.namedItem(k);
+        if (champ instanceof HTMLInputElement && champ.type === 'checkbox') champ.checked = v === 'on';
+        else if (champ instanceof HTMLInputElement || champ instanceof HTMLTextAreaElement || champ instanceof HTMLSelectElement) champ.value = v;
+      }
+      for (const v of vues) v.editeur.commands.setContent(v.source.value, { contentType: 'markdown' });
+      tags = valeur.value.split(',').map((t) => t.trim()).filter(Boolean);
+      dessiner();
+      etatAuto.textContent = 'Copie reprise. Cliquez sur « Mettre à jour » pour la publier.';
+      modifie = true;
+    };
+    ignorer.onclick = () => { localStorage.removeItem(cle); etatAuto.textContent = ''; };
+  }
 
   // --- image de couverture ---
   const couvFichier = $<HTMLInputElement>('#couv-file');
@@ -326,27 +387,29 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
       const img = $<HTMLImageElement>('#couv-img')!;
       img.src = url;
       img.hidden = false;
-      etat.textContent = 'Image prête. Pensez à enregistrer.';
-      modifie = true;
+      etat.textContent = 'Image prête.';
+      marquer();
     } catch (e) {
       etat.textContent = (e as Error).message;
     }
   });
 
-  // --- aperçu ---
+  // --- aperçu : le rendu du site (vidéos, formules, encadrés…) à la place de la feuille ---
   const btnApercu = $<HTMLButtonElement>('#apercu');
   btnApercu?.addEventListener('click', async () => {
     const actif = btnApercu.getAttribute('aria-pressed') !== 'true';
     btnApercu.setAttribute('aria-pressed', String(actif));
     btnApercu.textContent = actif ? 'Modifier' : 'Aperçu';
-    for (const blk of document.querySelectorAll<HTMLDivElement>('.blk')) {
-      const t = blk.querySelector('textarea')!, vue = blk.querySelector<HTMLDivElement>('.apercu')!, barre = blk.querySelector<HTMLDivElement>('.toolbar')!;
+    for (const v of vues) {
+      const vue = v.source.nextElementSibling as HTMLDivElement;
       if (actif) {
-        const r = await fetch('/admin/apercu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: t.value }) });
+        const r = await fetch('/admin/apercu', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: v.source.value }) });
         vue.innerHTML = r.ok ? await r.text() : '<p>Aperçu indisponible.</p>';
       }
-      t.hidden = barre.hidden = actif;
+      v.zone.hidden = actif;
       vue.hidden = !actif;
     }
+    const barre = $<HTMLElement>('.wys .tb');
+    if (barre) barre.hidden = actif;
   });
 </script>
