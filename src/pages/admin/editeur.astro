@@ -3,6 +3,7 @@
 //   /admin/editeur?type=projet               nouvelle page
 //   /admin/editeur?type=projet&slug=posa     modification
 import Admin from '../../layouts/Admin.astro';
+import { articlesPublies, modeles, projetsPublies } from '../../lib/contenu';
 import { DOMAINES } from '../../data/domaines';
 import { TYPES_ARTICLE, type TypePage } from '../../lib/schemas';
 import {
@@ -89,6 +90,12 @@ const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', y
 const sousTitre = page ? `${page.statut === 'publie' ? 'Publié' : 'Brouillon'} · enregistré le ${fmt.format(new Date(page.modifie.replace(' ', 'T') + 'Z'))}` : 'Pas encore enregistré';
 const ok = q.get('ok');
 const pagesProjet = listerPages().filter((p) => p.type === 'projet');
+// Pages publiées que l'on peut recommander dans un bloc « Renvoi » (même forme que trouverRenvoi).
+const renvois = JSON.stringify([
+  ...projetsPublies().map((p) => ({ page: `projets/${p.id}`, genre: 'Projet', titre: p.data.titre, texte: p.data.resume, image: p.data.couverture })),
+  ...articlesPublies().filter((a) => a.id !== page?.slug).map((a) => ({ page: `contenus/${a.id}`, genre: 'Article', titre: a.data.titre, texte: a.data.chapo })),
+  ...modeles().map((m) => ({ page: `modeles/${m.id}`, genre: 'Modèle', titre: m.data.titre, texte: m.data.utilite })),
+]);
 const projets = pagesProjet.map((p) => p.titre);
 const suggestions = compterTags().map((t) => t.nom);
 // Menu « + Insérer » de la feuille (maquette : écran Éditeur).
@@ -126,7 +133,7 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
   {erreurs.length > 0 && <div class="auto on err" role="alert"><h3>Rien n’a été enregistré :</h3><ul>{erreurs.map((e) => <li>{e}</li>)}</ul></div>}
 
   <div class="ed">
-    <form id="ed" method="post" action={`/admin/editeur?type=${type}${page ? `&slug=${page.slug}` : ''}`} class:list={{ form: type === 'modele' }}
+    <form id="ed" data-renvois={renvois} method="post" action={`/admin/editeur?type=${type}${page ? `&slug=${page.slug}` : ''}`} class:list={{ form: type === 'modele' }}
       data-auto={page?.statut === 'publie' ? 'copie' : 'serveur'} data-cle={`${type}:${page?.slug ?? 'nouveau'}`}>
       {type !== 'modele' ? (
         <div class="wys">
@@ -145,7 +152,7 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
             </span>
             <span class="g">
               <button type="button" data-cmd="puces" aria-label="Liste à puces" aria-pressed="false">• Liste</button>
-              <button type="button" data-cmd="numeros" aria-label="Liste numérotée" aria-pressed="false">1. Liste</button>
+              <button type="button" data-cmd="numeros" aria-label="1. Liste numérotée" aria-pressed="false">1. Liste</button>
               <button type="button" data-cmd="citation" aria-label="Citation" aria-pressed="false">Citation</button>
             </span>
             <button type="button" class="plus" id="insb" aria-expanded="false" aria-controls="ins">+ Insérer</button>
@@ -257,7 +264,6 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
       )}
     </aside>
   </div>
-  <input type="file" id="img-file" accept="image/*" hidden />
 </Admin>
 
 <script>

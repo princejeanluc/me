@@ -1,11 +1,11 @@
 # Écrire un article : les blocs de la planche
 
-Ces blocs s'écrivent dans le texte Markdown d'une page (en attendant l'éditeur visuel). Exemple complet : `scripts/comparaison/article-planche.md`.
+Dans l'espace privé, l'éditeur visuel écrit ces blocs pour vous : chacun s'insère depuis « + Insérer » et se règle dans sa vue (taille, champs, aperçu). Cette syntaxe reste celle qui est enregistrée ; elle sert à lire ou corriger le texte brut. Exemple complet : `scripts/comparaison/article-planche.md`.
 
 | Bloc | Syntaxe |
 | --- | --- |
 | Image (largeur du texte) | `![texte alternatif](/images/x.webp "Légende")` |
-| Figure large, cadrée | `::figure{src="/images/x.webp" alt="…" legende="…" taille="large"}` |
+| Figure large ou pleine page | `::figure{src="/images/x.webp" alt="…" legende="…" taille="large"}` (`taille="pleine"` : toute la largeur) |
 | Deux images côte à côte | `:::paire` puis deux images, puis `:::` |
 | Code | ```` ```python titre="fichier.py" legende="…" ```` |
 | Tableau avec légende | le tableau, une ligne vide, puis `Tableau : légende` |

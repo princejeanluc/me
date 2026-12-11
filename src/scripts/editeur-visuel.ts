@@ -2,7 +2,8 @@
 // son Markdown est recopié dans la zone de texte voisine (textarea.md), envoyée avec le formulaire.
 import { Editor, type JSONContent, type NodeViewRenderer } from '@tiptap/core';
 import { Markdown } from '@tiptap/markdown';
-import { extensionsEditeur, natureBloc } from '../lib/editeur/schema';
+import { extensionsEditeur } from '../lib/editeur/schema';
+import { configurerBlocs, vueBlocVisuel, vueImage, type Renvoi } from './blocs-visuels';
 
 type Vue = { editeur: Editor; source: HTMLTextAreaElement; zone: HTMLElement };
 
@@ -11,16 +12,22 @@ export interface OptionsFeuille {
   modifie: () => void;
 }
 
+// Blocs insérés par le menu : vides, ils se règlent ensuite dans leur vue (adresse, image, texte…).
 const MODELES: Record<string, string> = {
-  paire: ':::paire\n![Décrire la première image](/images/…webp "Légende")\n\n![Décrire la seconde image](/images/…webp "Légende")\n:::',
+  image: '::figure{}',
+  video: '::video{}',
+  fichier: '::fichier{}',
+  paire: ':::paire\n![](/images/)\n\n![](/images/)\n:::',
   citation: ':::citation{auteur="" source=""}\nLa citation.\n:::',
   encadre: ':::encadre\nCe qu’il faut retenir.\n:::',
   chiffres: ':::chiffres\n- **× 4,7** ce que mesure ce chiffre.\n:::',
   formule: '$$\n\\frac{a}{b}\n$$',
-  renvoi: '::renvoi{page="projets/…"}',
+  renvoi: '::renvoi{page=""}',
 };
 
 export function demarrerFeuilles(o: OptionsFeuille): Vue[] {
+  const renvois = JSON.parse(document.querySelector<HTMLElement>('[data-renvois]')?.dataset.renvois ?? '[]') as Renvoi[];
+  configurerBlocs({ envoyer: o.envoyer, renvois });
   const vues: Vue[] = [];
   let active: Vue | null = null;
 
@@ -127,9 +134,6 @@ export function demarrerFeuilles(o: OptionsFeuille): Vue[] {
   // --- menu « + Insérer » ---
   const bouton = document.querySelector<HTMLButtonElement>('#insb');
   const menu = document.querySelector<HTMLElement>('#ins');
-  const choixImage = document.querySelector<HTMLInputElement>('#img-file');
-  const choixPdf = Object.assign(document.createElement('input'), { type: 'file', accept: 'application/pdf', hidden: true });
-  document.body.append(choixPdf);
   const fermer = () => { if (menu && bouton) { menu.hidden = true; bouton.setAttribute('aria-expanded', 'false'); } };
   bouton?.addEventListener('click', () => {
     if (!menu) return;
@@ -153,38 +157,15 @@ export function demarrerFeuilles(o: OptionsFeuille): Vue[] {
     fermer();
     const quoi = b.dataset.inserer!;
     switch (quoi) {
-      case 'image': choixImage?.click(); break;
-      case 'fichier': choixPdf.click(); break;
       case 'code': ed.chain().focus().setCodeBlock({ language: 'python titre="fichier.py"' }).run(); break;
       case 'tableau': ed.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(); break;
       case 'separateur': ed.chain().focus().setHorizontalRule().run(); break;
-      case 'video': {
-        const url = prompt('Lien de la vidéo YouTube ou TikTok');
-        if (url) bloc(`::video{url="${url.trim().replace(/"/g, '')}" titre=""}`);
-        break;
-      }
       default: if (MODELES[quoi]) bloc(MODELES[quoi]);
     }
     // Le menu fermé, le navigateur rendrait la main au document : on la redonne à la feuille.
-    if (quoi !== 'image' && quoi !== 'fichier') setTimeout(() => ed.view.focus(), 0);
+    setTimeout(() => ed.view.focus(), 0);
   });
   document.addEventListener('click', (e) => { if (menu && !menu.hidden && !(e.target as HTMLElement).closest('#ins, #insb')) fermer(); });
-  choixImage?.addEventListener('change', async () => {
-    const f = choixImage.files?.[0];
-    if (f) await insererImage(f);
-    choixImage.value = '';
-  });
-  choixPdf.addEventListener('change', async () => {
-    const f = choixPdf.files?.[0];
-    if (!f) return;
-    try {
-      const url = await o.envoyer(f);
-      const taille = f.size > 1e6 ? `${(f.size / 1e6).toFixed(1).replace('.', ',')} Mo` : `${Math.round(f.size / 1e3)} ko`;
-      bloc(`::fichier{url="${url}" nom="${f.name.replace(/\.pdf$/i, '').replace(/"/g, '')}" taille="${taille}"}`);
-    } catch (e) { annoncer((e as Error).message); }
-    choixPdf.value = '';
-  });
-
   // --- pied de feuille : mots et durée ---
   const pied = document.querySelector<HTMLElement>('[data-compte]');
   const texteInitial = pied?.textContent ?? '';
@@ -212,40 +193,6 @@ const el = (tag: string, props: Record<string, unknown> = {}, ...enfants: (Node 
   return n;
 };
 const champ = (props: Record<string, unknown>) => el('input', props) as HTMLInputElement;
-let numero = 0;
-
-// Image : la figure de la planche, avec légende (« Fig. ») et texte alternatif obligatoire.
-const vueImage: NodeViewRenderer = ({ node, getPos, editor }) => {
-  const id = `alt-${++numero}`;
-  const img = el('img', { src: node.attrs.src, alt: node.attrs.alt ?? '' });
-  const legende = champ({ value: node.attrs.title ?? '', placeholder: 'Légende (facultative)' });
-  legende.setAttribute('aria-label', 'Légende de l’image');
-  const alt = champ({ id, value: node.attrs.alt ?? '', required: true, placeholder: 'Ce que montre l’image, pour qui ne la voit pas' });
-  const supprimer = el('button', { type: 'button', textContent: 'Supprimer l’image' });
-  const fig = el('figure', { class: 'fig fig-ed', contentEditable: 'false' },
-    img,
-    el('div', { class: 'cap-ed' }, el('b', { textContent: 'Fig.' }), legende),
-    el('div', { class: 'alt-ed' }, el('label', { htmlFor: id }, 'Texte alternatif (obligatoire)', alt)),
-    el('div', { class: 'opts-l' }, supprimer));
-  const maj = (attrs: Record<string, string>) => {
-    const pos = typeof getPos === 'function' ? getPos() : undefined;
-    if (pos === undefined) return;
-    editor.view.dispatch(editor.view.state.tr.setNodeMarkup(pos, undefined, { ...editor.view.state.doc.nodeAt(pos)?.attrs, ...attrs }));
-  };
-  legende.addEventListener('change', () => maj({ title: legende.value.trim() }));
-  alt.addEventListener('change', () => maj({ alt: alt.value.trim() }));
-  alt.classList.toggle('manque', !alt.value.trim());
-  alt.addEventListener('input', () => alt.classList.toggle('manque', !alt.value.trim()));
-  supprimer.addEventListener('click', () => {
-    const pos = typeof getPos === 'function' ? getPos() : undefined;
-    if (pos !== undefined) editor.chain().focus().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
-  });
-  return {
-    dom: fig,
-    stopEvent: (e) => (e.target as HTMLElement).closest?.('input, button') !== null,
-    ignoreMutation: () => true,
-  };
-};
 
 // Bloc de code : en-tête de la planche (langue et nom de fichier modifiables), code modifiable dessous.
 const vueCode: NodeViewRenderer = ({ node, getPos, editor }) => {
@@ -266,21 +213,5 @@ const vueCode: NodeViewRenderer = ({ node, getPos, editor }) => {
   };
 };
 
-// Bloc source (vidéo, encadré, formule, note…) : sa syntaxe, modifiable, en attendant sa version visuelle.
-const vueBloc: NodeViewRenderer = ({ node, getPos, editor }) => {
-  const id = `src-${++numero}`;
-  const zone = el('textarea', { id, value: node.attrs.source, spellcheck: false, rows: Math.min(12, node.attrs.source.split('\n').length + 1) }) as HTMLTextAreaElement;
-  const nature = el('label', { class: 'bsrc-n', htmlFor: id, textContent: natureBloc(node.attrs.source) });
-  const dom = el('div', { class: 'bsrc', contentEditable: 'false' }, nature, zone);
-  zone.addEventListener('change', () => {
-    const pos = typeof getPos === 'function' ? getPos() : undefined;
-    if (pos === undefined) return;
-    if (!zone.value.trim()) editor.chain().deleteRange({ from: pos, to: pos + node.nodeSize }).run();
-    else editor.view.dispatch(editor.view.state.tr.setNodeMarkup(pos, undefined, { source: zone.value.trim() }));
-  });
-  zone.addEventListener('input', () => { zone.rows = Math.min(12, zone.value.split('\n').length + 1); nature.textContent = natureBloc(zone.value); });
-  return { dom, stopEvent: (e) => e.target === zone, ignoreMutation: () => true };
-};
-
-const VUES = { image: vueImage, codeBlock: vueCode, blocSource: vueBloc };
+const VUES = { image: vueImage, codeBlock: vueCode, blocSource: vueBlocVisuel() };
 export type { JSONContent };
