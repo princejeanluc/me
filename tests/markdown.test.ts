@@ -92,3 +92,7 @@ test('figure large, légendes du code et du tableau, en-têtes de ligne', () => 
   assert.match(t, /<figcaption class="cap"><b>Tableau 1<\/b><span>Chiffres d’exemple\.<\/span><\/figcaption>/);
   assert.doesNotMatch(t, /<p>Tableau/);
 });
+
+test('figure pleine page', () => {
+  assert.match(rendu('::figure{src="/a.webp" alt="A" taille="pleine"}'), /<figure class="l fig plein"><img src="\/a\.webp" alt="A"/);
+});
