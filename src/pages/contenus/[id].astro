@@ -1,7 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import 'katex/dist/katex.min.css';
-import { articlesPublies, fmtDate, trouverRenvoi } from '../../lib/contenu';
+import { articlesPublies, fmtDate, projetsPublies, trouverRenvoi } from '../../lib/contenu';
 import { rendreMarkdown } from '../../lib/markdown';
 import { DOMAINES } from '../../data/domaines';
 import Commentaires from '../../components/Commentaires.astro';
@@ -16,6 +16,8 @@ const autres = tous.filter((x) => x.id !== article.id).slice(0, 2);
 const { html, headings } = rendreMarkdown(article.body, { trouverRenvoi });
 const sommaire = headings.filter((h) => h.depth === 2);
 const dom = DOMAINES.find((d) => d.nom === article.data.domaine)!;
+const lie = article.data.projetLie ? projetsPublies().find((p) => p.id === article.data.projetLie) : undefined;
+const couv = article.data.couverture;
 const url = new URL(Astro.url.pathname, Astro.site).href;
 const ip = ipClient(Astro.request, Astro.clientAddress);
 const ouverts = article.data.commentaires;
@@ -26,12 +28,12 @@ if (Astro.request.method === 'POST' && ouverts) {
   Astro.response.status = 400;
 }
 ---
-<Base titre={article.data.titre} planche="Article" description={article.data.description ?? article.data.chapo}>
-  <section class="ph1"><div class="wrap" style="grid-template-columns:minmax(0,1fr)"><div>
+<Base titre={article.data.titre} planche="Article" description={article.data.description ?? article.data.chapo} image={couv}>
+  <section class="ph1"><div class="wrap" style={couv ? undefined : 'grid-template-columns:minmax(0,1fr)'}><div>
     <div class="crumb"><a href="/contenus">Contenus</a> / Article · {article.data.domaine}</div>
     <h1>{article.data.titre}</h1><p>{article.data.chapo}</p>
     <div class="meta"><span>{fmtDate.format(article.data.date)} · {article.data.duree} de lecture</span><a class="tag o" href={`/domaines/${dom.slug}`}>{dom.nom}</a>{article.data.tags.map((t) => <span class="tag">{t}</span>)}</div>
-  </div></div></section>
+  </div>{couv && <div class="cov"><img src={couv} alt="" /></div>}</div></section>
   <section class="band" style="padding-top:48px"><div class="wrap art3">
     <nav class="toc" aria-label="Sommaire">
       {sommaire.length > 0 && <span class="lab">Sommaire</span>}
@@ -47,6 +49,9 @@ if (Astro.request.method === 'POST' && ouverts) {
       )}
       <article class="corps"><Fragment set:html={html} /></article>
       <div style="max-width:948px">
+        {lie && (
+          <section class="suite"><div><small>La suite</small><h3>Le projet complet : {lie.data.titre}</h3><p>{lie.data.resume}</p></div><a class="btn" href={`/projets/${lie.id}`}>Voir le projet {lie.data.titre}</a></section>
+        )}
         {autres.length > 0 && (
           <section class="lire"><h2>À lire ensuite</h2>
             <div>{autres.map((a) => <a href={`/contenus/${a.id}`}><b>{a.data.titre}</b><small>Article · {a.data.duree}</small></a>)}</div>

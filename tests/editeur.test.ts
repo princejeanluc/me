@@ -54,3 +54,19 @@ test('blocs de projet : chaque bloc fait l’aller-retour sans perte', () => {
     }
   }
 });
+
+test('directives : lecture et réécriture à l’identique', async () => {
+  const { lireDirective, ecrireDirective, avecAttr, attr } = await import('../src/lib/editeur/schema.ts');
+  const md = corps('scripts/comparaison/article-planche.md');
+  const blocs = md.split(/\n\n+/).filter((b) => /^:{2,3}[a-z]/.test(b));
+  const conteneurs = md.match(/^:::[a-z][\s\S]*?\n:::$/gm) ?? [];
+  for (const b of [...blocs.filter((b) => b.startsWith('::') && !b.startsWith(':::')), ...conteneurs]) {
+    const d = lireDirective(b);
+    assert.ok(d, b);
+    assert.equal(ecrireDirective(d!), b);
+  }
+  const v = lireDirective('::video{url="https://youtu.be/x" titre=""}')!;
+  assert.equal(ecrireDirective(avecAttr(v, 'titre', 'Un "titre"')), '::video{url="https://youtu.be/x" titre="Un “titre”"}');
+  assert.equal(attr(avecAttr(v, 'duree', '4 min'), 'duree'), '4 min');
+  assert.equal(ecrireDirective({ nom: 'encadre', attrs: [['type', '']], corps: 'Texte.', conteneur: true }), ':::encadre\nTexte.\n:::');
+});

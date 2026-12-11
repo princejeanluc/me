@@ -61,7 +61,7 @@ if (!base) {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(join(env.DATA_DIR, 'site.db'));
   const donnees = { titre: 'Pourquoi mon meilleur modèle n’a jamais servi', chapo: 'Une erreur moyenne de 6 %, et pourtant personne ne l’utilisait. Ce que la mise en production m’a appris sur la confiance.',
-    date: '2026-12-08', type: 'Article', duree: '6 min', domaine: 'DataScience', tags: ['Prévision', 'LightGBM'], commentaires: true };
+    date: '2026-12-08', type: 'Article', duree: '6 min', domaine: 'DataScience', tags: ['Prévision', 'LightGBM'], commentaires: true, couverture: '/images/trace-decoupage.svg', projetLie: 'posa' };
   db.prepare("INSERT INTO pages (type, slug, titre, statut, donnees, corps) VALUES ('article', 'planche-article', ?, 'publie', ?, ?)")
     .run(donnees.titre, JSON.stringify(donnees), readFileSync(resolve('scripts/comparaison/article-planche.md'), 'utf8'));
   db.close();

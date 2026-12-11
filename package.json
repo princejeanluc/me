@@ -13,6 +13,7 @@
     "check": "astro check",
     "start": "node ./dist/server/entry.mjs",
     "compare": "node scripts/compare.mjs",
+    "reconstruire": "node scripts/reconstruire-planche.mjs",
     "audit": "node scripts/audit.mjs",
     "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts",
     "admin:init": "node outils/preparer-secrets.mjs"

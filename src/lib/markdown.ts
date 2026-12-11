@@ -153,11 +153,13 @@ export function rendreMarkdown(source: string, options: Options = {}): { html: s
           const dedans = () => this.parser.parse(t.tokens ?? []);
           switch (t.nom) {
             case 'figure': {
-              // ::figure{src="…" alt="…" legende="…" taille="large"} : « large » occupe toute la largeur, l'image cadrée au centre.
+              // ::figure{src="…" alt="…" legende="…" taille="…"} : « large » = toute la largeur, image cadrée au centre ; « pleine » = image sur toute la largeur.
               if (!a.src) return '';
               const img = `<img src="${esc(a.src)}" alt="${esc(a.alt ?? '')}" loading="lazy" />`;
               const cap = a.legende ? `<figcaption class="cap"><b>Fig. ${++figures}</b><span>${esc(a.legende)}</span></figcaption>` : '';
-              return a.taille === 'large' ? `<figure class="l"><div class="fig-c">${img}</div>${cap}</figure>\n` : `<figure class="fig">${img}${cap}</figure>\n`;
+              if (a.taille === 'large') return `<figure class="l"><div class="fig-c">${img}</div>${cap}</figure>\n`;
+              if (a.taille === 'pleine') return `<figure class="l fig plein">${img}${cap}</figure>\n`;
+              return `<figure class="fig">${img}${cap}</figure>\n`;
             }
             case 'video': return garder(blocVideo(a));
             case 'fichier': return garder(blocFichier(a));
