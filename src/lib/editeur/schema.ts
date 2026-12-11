@@ -2,7 +2,8 @@
 // Le contenu reste du Markdown : ce module dit comment le lire et l'écrire sans rien perdre.
 //   - les blocs de la planche (::video, :::encadre, $$…$$, notes…) sont gardés tels quels, dans un « bloc source »
 //   - les formules et appels de note dans la phrase sont gardés dans une « source en ligne »
-import { Node, mergeAttributes, type AnyExtension } from '@tiptap/core';
+import { Node, mergeAttributes, type AnyExtension, type NodeViewRenderer } from '@tiptap/core';
+import CodeBlock from '@tiptap/extension-code-block';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { TableKit } from '@tiptap/extension-table';
@@ -98,20 +99,28 @@ export const SourceLigne = Node.create({
   },
 });
 
-export interface OptionsSchema { intertitres?: boolean }
+export interface OptionsSchema {
+  intertitres?: boolean;
+  /** Vues du navigateur (légende et texte alternatif d'une image, en-tête du code, bloc source modifiable). */
+  vues?: Partial<Record<'image' | 'codeBlock' | 'blocSource', NodeViewRenderer>>;
+}
 
 /** Extensions de l'éditeur. `intertitres: false` (blocs d'un projet) limite les titres au H3. */
 export function extensionsEditeur(o: OptionsSchema = {}): AnyExtension[] {
+  const v = o.vues ?? {};
+  const avecVue = <T extends AnyExtension>(ext: T, vue?: NodeViewRenderer): T => (vue ? (ext as any).extend({ addNodeView: () => vue }) : ext);
   return [
     StarterKit.configure({
       heading: { levels: o.intertitres === false ? [3] : [2, 3] },
       link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: null, target: null } },
       underline: false,
       strike: false,
+      codeBlock: false,
     }),
-    Image.configure({ inline: false, allowBase64: false }),
+    avecVue(CodeBlock.configure({ HTMLAttributes: { class: 'pm-code' } }), v.codeBlock),
+    avecVue(Image.configure({ inline: false, allowBase64: false }), v.image),
     TableKit.configure({ table: { resizable: false } }),
-    BlocSource,
+    avecVue(BlocSource, v.blocSource),
     SourceLigne,
   ];
 }
