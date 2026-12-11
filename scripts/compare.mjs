@@ -30,7 +30,7 @@ const ECRANS = {
   'admin-tableau': '/admin',
   'admin-pages': '/admin/pages',
   'admin-nouvelle': '/admin/nouvelle',
-  'admin-editeur': '/admin/editeur?type=projet&slug=kulu',
+  'admin-editeur': '/admin/editeur?type=article&slug=exemple-modele-exact',
   'admin-taxonomie': '/admin/taxonomie',
   'admin-cv': '/admin/cv',
   'admin-commentaires': '/admin/commentaires',
