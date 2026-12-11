@@ -35,6 +35,8 @@ export const schemaArticle = z.object({
   duree: z.string(),
   domaine,
   lien: z.string().optional(),
+  couverture: z.string().optional(), // en-tête de l'article et aperçu LinkedIn
+  projetLie: z.string().optional(), // identifiant d'un projet : bandeau « La suite » en bas de l'article
   commentaires: z.boolean().default(true),
   ...communs,
 });

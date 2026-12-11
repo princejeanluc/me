@@ -68,7 +68,7 @@ if (Astro.request.method === 'POST') {
       };
     } else if (type === 'article') {
       corps = String(f.get('corps') ?? '').replace(/\r\n/g, '\n').trim();
-      d = { ...communs, chapo: texte(f, 'chapo'), date: texte(f, 'date'), type: texte(f, 'format'), duree: texte(f, 'duree') || dureeLecture(corps), domaine: domaines.length === 1 ? domaines[0] : undefined, lien: optionnel(texte(f, 'lien')), commentaires: f.get('commentaires') === 'on' };
+      d = { ...communs, chapo: texte(f, 'chapo'), date: texte(f, 'date'), type: texte(f, 'format'), duree: texte(f, 'duree') || dureeLecture(corps), domaine: domaines.length === 1 ? domaines[0] : undefined, lien: optionnel(texte(f, 'lien')), couverture: optionnel(texte(f, 'couverture')), projetLie: optionnel(texte(f, 'projetLie')), commentaires: f.get('commentaires') === 'on' };
     } else {
       corps = '';
       d = { ...communs, utilite: texte(f, 'utilite'), besoin: texte(f, 'besoin'), domaine: domaines.length === 1 ? domaines[0] : undefined, projet: texte(f, 'projet') };
@@ -88,7 +88,8 @@ const enLigne = page?.statut === 'publie' ? (type === 'article' && page.donnees.
 const fmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Douala' });
 const sousTitre = page ? `${page.statut === 'publie' ? 'Publié' : 'Brouillon'} · enregistré le ${fmt.format(new Date(page.modifie.replace(' ', 'T') + 'Z'))}` : 'Pas encore enregistré';
 const ok = q.get('ok');
-const projets = listerPages().filter((p) => p.type === 'projet').map((p) => p.titre);
+const pagesProjet = listerPages().filter((p) => p.type === 'projet');
+const projets = pagesProjet.map((p) => p.titre);
 const suggestions = compterTags().map((t) => t.nom);
 // Menu « + Insérer » de la feuille (maquette : écran Éditeur).
 const INSERTIONS = [
@@ -207,6 +208,7 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
             <label for="ef">Format<select id="ef" name="format" form="ed">{TYPES_ARTICLE.map((t) => <option selected={d.type === t}>{t}</option>)}</select></label>
             <label for="eli">Lien de la vidéo (YouTube, TikTok)<input id="eli" name="lien" form="ed" type="url" value={d.lien ?? ''} placeholder="https://…" /></label>
             <label for="edu">Durée<input id="edu" name="duree" form="ed" value={d.duree ?? ''} placeholder="Calculée si vide" /></label>
+            <label for="epl">Projet lié (bandeau « La suite »)<select id="epl" name="projetLie" form="ed"><option value="">Aucun</option>{pagesProjet.map((p) => <option value={p.slug} selected={d.projetLie === p.slug}>{p.titre}</option>)}</select></label>
           </>}
           <div class="form-l"><span id="tgl">Tags</span>
             <div class="tags-in" id="tg" data-domaines={JSON.stringify([...domaineTags])}>
@@ -233,14 +235,15 @@ const domaineTags = new Set(DOMAINES.map((x) => x.nom));
           </div>
         </div>
       )}
-      {type === 'projet' && (
-        <div class="panel"><h3>Image de couverture</h3>
+      {type !== 'modele' && (
+        <div class="panel"><h3>{type === 'article' ? 'Couverture' : 'Image de couverture'}</h3>
           <div style="border:1px dashed var(--line2);padding:16px;text-align:center">
             <img id="couv-img" src={d.couverture || undefined} alt="" style="max-height:120px;margin:0 auto 10px" hidden={!d.couverture} />
             <label class="btn ghost sm" style="cursor:pointer">{d.couverture ? 'Remplacer' : 'Ajouter une image'}<input type="file" id="couv-file" accept="image/*" hidden /></label>
             <p class="note" id="couv-etat" role="status" style="margin:8px 0 0"></p>
           </div>
-          <input type="hidden" name="couverture" form="ed" id="couv" value={d.couverture ?? ''} />
+          <label for="couv" class="note" style="display:grid;gap:4px;margin-top:10px">Ou adresse de l’image<input id="couv" name="couverture" form="ed" value={d.couverture ?? ''} placeholder="/images/…webp" style="min-height:44px;border:1px solid var(--line2);padding:0 10px" /></label>
+          {type === 'article' && <p class="note" style="margin:10px 0 0">Affichée dans l’en-tête et sur LinkedIn quand on partage la page.</p>}
         </div>
       )}
       <div class="panel"><h3>Référencement</h3>
