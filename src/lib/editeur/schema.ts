@@ -18,6 +18,32 @@ const HTML = /^<([a-z][a-z0-9]*)[\s>][\s\S]*?(?:\n[ \t]*\n|$)/;
 const FORMULE_LIGNE = /^\$(?!\s)((?:\\\$|[^$\n])+?)(?<!\s)\$(?!\d)/;
 const APPEL = /^\[\^[^\]\s]+\]/;
 
+/** Un bloc « directive » lu en parties : nom, attributs (dans leur ordre) et texte intérieur. */
+export interface Directive { nom: string; attrs: [string, string][]; corps: string; conteneur: boolean }
+
+export function lireDirective(source: string): Directive | null {
+  const c = /^:::([a-z]+)(?:\{([^}\n]*)\})?[ \t]*\n([\s\S]*?)\n:::\s*$/.exec(source);
+  const f = c ? null : /^::([a-z]+)\{([^}\n]*)\}\s*$/.exec(source);
+  const m = c ?? f;
+  if (!m) return null;
+  const attrs = [...(m[2] ?? '').matchAll(/([a-zA-Zéè]+)="([^"]*)"/g)].map((a) => [a[1], a[2]] as [string, string]);
+  return { nom: m[1], attrs, corps: c ? c[3] : '', conteneur: !!c };
+}
+
+/** Réécrit une directive. Les guillemets droits d'une valeur deviennent typographiques (ils fermeraient l'attribut). */
+export function ecrireDirective(d: Directive): string {
+  const attrs = d.attrs.filter(([, v]) => v !== '').map(([k, v]) => `${k}="${v.replace(/"([^"]*)"/g, '“$1”').replace(/"/g, '”').replace(/[{}\n]/g, ' ')}"`).join(' ');
+  const tete = `${d.conteneur ? ':::' : '::'}${d.nom}${attrs || !d.conteneur ? `{${attrs}}` : ''}`;
+  return d.conteneur ? `${tete}\n${d.corps.trim()}\n:::` : tete;
+}
+
+/** Lit ou change un attribut d'une directive. */
+export const attr = (d: Directive, k: string) => d.attrs.find(([n]) => n === k)?.[1] ?? '';
+export function avecAttr(d: Directive, k: string, v: string): Directive {
+  const attrs = d.attrs.some(([n]) => n === k) ? d.attrs.map(([n, x]) => [n, n === k ? v : x] as [string, string]) : [...d.attrs, [k, v] as [string, string]];
+  return { ...d, attrs };
+}
+
 /** Nature d'un bloc source, pour son étiquette dans l'éditeur. */
 export function natureBloc(source: string): string {
   const nom = source.match(/^:{2,3}([a-z]+)/)?.[1];
